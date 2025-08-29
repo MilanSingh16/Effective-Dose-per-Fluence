@@ -8,31 +8,25 @@ TETSteppingAction::TETSteppingAction()
 
 void TETSteppingAction::UserSteppingAction(const G4Step* step)
 {
-    // ========================================================================
-    // MODIFICATION: The entire stepping action is temporarily commented out
-    // for diagnostic purposes. This code can be un-commented later if needed.
-    // ========================================================================
-    /*
-     G4Track* theTrack = step->GetTrack();
-     [cite_start]G4bool CheckingLength = (step->GetStepLength() < fKCarTolerance); [cite: 534]
-     if(CheckingLength)
-     {
-      ++fStepCounter;
-      if( fCheckFlag && fStepCounter>=5 )
-      {
-       [cite_start]theTrack->SetTrackStatus(fStopAndKill); [cite: 535]
-       [cite_start]fStepCounter=0; [cite: 535]
-       [cite_start]fCheckFlag=false; [cite: 535]
-    }
-     else if(fStepCounter>=5 )
-      {
-       theTrack->SetPosition(theTrack->GetPosition() + theTrack->GetMomentumDirection()*fKCarTolerance);
-       [cite_start]fCheckFlag=true; [cite: 536]
-      }
-     }
-    else {
-        fStepCounter=0;
-        fCheckFlag=false;
-     }
-    */
+ G4Track* theTrack = step->GetTrack();
+ G4bool CheckingLength = (step->GetStepLength() < fKCarTolerance);
+ if(CheckingLength)
+ {
+  ++fStepCounter;
+  if( fCheckFlag && fStepCounter>=5 )
+  {
+   theTrack->SetTrackStatus(fStopAndKill);
+   fStepCounter=0;
+   fCheckFlag=false;
+}
+ else if(fStepCounter>=5 )
+  {
+   theTrack->SetPosition(theTrack->GetPosition() + theTrack->GetMomentumDirection()*fKCarTolerance);
+   fCheckFlag=true;
+  }
+ }
+else {
+    fStepCounter=0;
+    fCheckFlag=false;
+ }
 }

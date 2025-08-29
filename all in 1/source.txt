@@ -1,0 +1,1020 @@
+|||||||| ICRP145StandaloneVisAction.cc |||||||||
+
+#include "ICRP145StandaloneVisAction.hh"
+#include "TETDetectorConstruction.hh"
+#include "TETModelImport.hh"
+#include "G4VVisManager.hh"
+
+ICRP145StandaloneVisAction::ICRP145StandaloneVisAction(G4bool sex, G4UIExecutive* ui)
+{
+  auto pTETModelImport = new TETModelImport(sex, ui);
+  fTETDetectorConstruction = new TETDetectorConstruction(pTETModelImport);
+}
+
+void ICRP145StandaloneVisAction::Draw() {
+  static G4VPhysicalVolume* theWorld = fTETDetectorConstruction->Construct();
+  G4VVisManager* pVisManager = G4VVisManager::GetConcreteInstance();
+  if (pVisManager) {
+    pVisManager->DrawGeometry(theWorld);
+  }
+}
+
+|||||||| TETActionInitialization.cc |||||||||
+
+#include "TETActionInitialization.hh"
+#include "TETDetectorConstruction.hh"
+
+// =================================================================================
+//                  *** FIX: CONSTRUCTOR DEFINITION CORRECTED ***
+// =================================================================================
+// This now matches the declaration in the header file.
+TETActionInitialization::TETActionInitialization(const TETDetectorConstruction* det, G4String _output)
+ : G4VUserActionInitialization(), fDetector(det), fOutput(_output)
+{}
+
+void TETActionInitialization::BuildForMaster() const
+{
+ // Pass the fDetector pointer to the RunAction
+ SetUserAction(new TETRunAction(fDetector, fOutput));
+}
+
+void TETActionInitialization::Build() const
+{
+ // Pass the fDetector pointer to the RunAction
+ SetUserAction(new TETPrimaryGeneratorAction());
+ SetUserAction(new TETRunAction(fDetector, fOutput));
+ SetUserAction(new TETSteppingAction());
+}  
+
+|||||||| TETDetectorConstruction.cc |||||||||
+
+#include "TETDetectorConstruction.hh"
+#include "G4VisAttributes.hh"
+#include "G4UnitsTable.hh" 
+
+// Constructor
+TETDetectorConstruction::TETDetectorConstruction(TETModelImport* _tetData, G4bool airKermaMode)
+:G4VUserDetectorConstruction(), fWorldPhysical(nullptr), fContainer_logic(nullptr), fTetData(_tetData), fTetLogic(nullptr), 
+ fAirBox_logic(nullptr), fAirKermaMode(airKermaMode), fScoringVolumeMass(0.)
+{
+    if (!fAirKermaMode && fTetData) {
+        fPhantomSize      = fTetData -> GetPhantomSize();
+        fPhantomBoxMin    = fTetData -> GetPhantomBoxMin();
+        fPhantomBoxMax    = fTetData -> GetPhantomBoxMax();
+        fNOfTetrahedrons = fTetData -> GetNumTetrahedron();
+    }
+}
+
+// Destructor
+TETDetectorConstruction::~TETDetectorConstruction()
+{
+  if (fTetData) delete fTetData;
+}
+
+// Main construction method called by the Run Manager
+G4VPhysicalVolume* TETDetectorConstruction::Construct()
+{
+    if (fAirKermaMode) {
+        return ConstructForAirKerma();
+    }
+    else {
+        SetupWorldGeometry();
+        ConstructPhantom();
+        PrintPhantomInformation();
+        return fWorldPhysical;
+    }
+}
+
+// ========================================================================
+// MODIFIED METHOD: Constructs the corrected geometry for air kerma
+// ========================================================================
+G4VPhysicalVolume* TETDetectorConstruction::ConstructForAirKerma()
+{
+    G4cout << G4endl << "======================================================" << G4endl;
+    G4cout << "=== DetectorConstruction: Building in Air Kerma Mode ===" << G4endl;
+    G4cout << "======================================================" << G4endl;
+    
+    // World Volume (Vacuum)
+    G4double worldXYZ = 10. * m;
+    G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
+    G4VSolid* worldSolid = new G4Box("worldSolid", worldXYZ / 2, worldXYZ / 2, worldXYZ / 2);
+    G4LogicalVolume* worldLogical = new G4LogicalVolume(worldSolid, vacuum, "worldLogical");
+    fWorldPhysical = new G4PVPlacement(nullptr, G4ThreeVector(), worldLogical, "worldPhysical", nullptr, false, 0, false);
+    
+    // Material Definition (ICRU Dry Air)
+    G4NistManager* nist = G4NistManager::Instance();
+    G4Element* elN = nist->FindOrBuildElement("N");
+    G4Element* elO = nist->FindOrBuildElement("O");
+    G4Element* elAr = nist->FindOrBuildElement("Ar");
+    G4Element* elC = nist->FindOrBuildElement("C");
+    G4double density = 1.205e-3 * g/cm3;
+    G4Material* dryAir = new G4Material("ICRP116_DryAir", density, 4);
+    dryAir->AddElement(elN, 0.755268);
+    dryAir->AddElement(elO, 0.231781);
+    dryAir->AddElement(elAr, 0.012827);
+    dryAir->AddElement(elC, 0.000124);
+
+    // Scoring Box (1cm side) placed directly in vacuum
+    G4double halfXYZ = 0.5 * cm; // Use 0.5 cm for a 1cm x 1cm x 1cm box
+    G4Box* scoringAirBoxSolid = new G4Box("scoringAirBoxSolid", halfXYZ, halfXYZ, halfXYZ);
+    fAirBox_logic = new G4LogicalVolume(scoringAirBoxSolid, dryAir, "airBoxLogical_SD");
+
+    // Place the scoring box directly in the vacuum world at the origin.
+    new G4PVPlacement(nullptr, G4ThreeVector(), fAirBox_logic, "airBoxPhysical_SD", worldLogical, false, 0, true);
+    fAirBox_logic->SetVisAttributes(new G4VisAttributes(G4Colour::Cyan()));
+
+    fScoringVolumeMass = scoringAirBoxSolid->GetCubicVolume() * dryAir->GetDensity();
+    
+    G4cout << " >> Scoring volume mass for Kerma calculation: " 
+           << G4BestUnit(fScoringVolumeMass, "Mass") << G4endl;
+           
+    return fWorldPhysical;
+}
+
+// Sets up the world and container for the phantom simulation
+void TETDetectorConstruction::SetupWorldGeometry()
+{
+    G4double worldXYZ = 10. * m;
+    G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
+
+    G4VSolid* worldSolid = new G4Box("worldSolid", worldXYZ/2, worldXYZ/2, worldXYZ/2);
+    auto* worldLogical = new G4LogicalVolume(worldSolid,vacuum,"worldLogical");
+    fWorldPhysical = new G4PVPlacement(nullptr,G4ThreeVector(), worldLogical,"worldPhysical", nullptr, false,0,false);
+
+    auto* containerSolid = new G4Box("phantomBox", fPhantomSize.x()/2 + 10.*cm,
+                                         fPhantomSize.y()/2 + 10.*cm,
+                                        fPhantomSize.z()/2 + 10.*cm);
+    fContainer_logic = new G4LogicalVolume(containerSolid, vacuum, "phantomLogical");
+    new G4PVPlacement(nullptr, G4ThreeVector(), fContainer_logic, "PhantomPhysical", worldLogical, false, 0);
+
+    fContainer_logic->SetOptimisation(TRUE);
+    fContainer_logic->SetSmartless( 0.5 );
+}
+
+void TETDetectorConstruction::ConstructPhantom()
+{
+    G4VSolid* tetraSolid = new G4Tet("TetSolid", G4ThreeVector(),
+                                   G4ThreeVector(1.*cm,0,0),
+                                   G4ThreeVector(0,1.*cm,0),
+                                   G4ThreeVector(0,0,1.*cm));
+
+     G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
+     fTetLogic = new G4LogicalVolume(tetraSolid, vacuum, "TetLogic");
+
+     new G4PVParameterised("wholePhantom",fTetLogic,fContainer_logic,
+                         kUndefined, fTetData->GetNumTetrahedron(),
+                        new TETParameterisation(fTetData));
+}
+
+void TETDetectorConstruction::ConstructSDandField()
+{
+    G4SDManager* pSDman = G4SDManager::GetSDMpointer();
+    
+    if (fAirKermaMode) {
+        G4String airSDName = "AirSD";
+        auto* airMFD = new G4MultiFunctionalDetector(airSDName);
+        pSDman->AddNewDetector(airMFD);
+        airMFD->RegisterPrimitive(new TETPSKerma("kerma"));
+        SetSensitiveDetector(fAirBox_logic, airMFD);
+    }
+    else {
+        G4String phantomSDName = "PhantomSD";
+        auto* phantomMFD = new G4MultiFunctionalDetector(phantomSDName);
+        pSDman->AddNewDetector(phantomMFD);
+        phantomMFD->RegisterPrimitive(new TETPSEnergyDeposit("eDep", fTetData));
+        SetSensitiveDetector(fTetLogic, phantomMFD);
+    }
+}
+
+void TETDetectorConstruction::PrintPhantomInformation()
+{
+    G4cout<< G4endl;
+    G4cout.precision(3);
+    G4cout<<"   Phantom name                "<<fTetData->GetPhantomName() << " TET phantom"<<G4endl;
+    G4cout<<"   Phantom size                "<<fPhantomSize.x()<<" * "<<fPhantomSize.y()<<" * "<<fPhantomSize.z()<<" mm3"<<G4endl;
+    G4cout<<"   Phantom box position (min) "<<fPhantomBoxMin.x()<<" mm, "<<fPhantomBoxMin.y()<<" mm, "<<fPhantomBoxMin.z()<<" mm"<<G4endl;
+    G4cout<<"   Phantom box position (max) "<<fPhantomBoxMax.x()<<" mm, "<<fPhantomBoxMax.y()<<" mm, "<<fPhantomBoxMax.z()<<" mm"<<G4endl;
+    G4cout<<"   Number of tetrahedrons      "<<fNOfTetrahedrons<<G4endl<<G4endl;
+}
+
+|||||||| TETModelImport.cc |||||||||
+
+#include "TETModelImport.hh"
+
+TETModelImport::TETModelImport(G4bool isAF, G4UIExecutive* ui)
+{
+  char* pPATH = std::getenv("PHANTOM_PATH");
+  if( pPATH == nullptr )
+  {
+    G4Exception("TETModelImport::TETModelImport","",JustWarning,
+                G4String("PHANTOM_PATH environment variable was not set. Using ./ICRP145data.").c_str());
+    fPhantomDataPath = "./ICRP145data";
+  }
+  else
+  {
+    fPhantomDataPath = pPATH;
+  }
+
+  if(!isAF) fPhantomName = "MRCP_AM";
+  else      fPhantomName = "MRCP_AF";
+
+  G4cout << "================================================================================"<<G4endl;
+  G4cout << "\t" << fPhantomName << " was implemented in this CODE!!   "<< G4endl;
+  G4cout << "================================================================================"<<G4endl;
+
+  G4String eleFile      =  fPhantomName + ".ele";
+  G4String nodeFile     =  fPhantomName + ".node";
+  G4String materialFile =  fPhantomName + ".material";
+
+  DataRead(eleFile, nodeFile);
+  MaterialRead(materialFile);
+  if(ui) ColourRead();
+  PrintMaterialInfomation();
+}
+
+void TETModelImport::DataRead(G4String eleFile, G4String nodeFile)
+{
+  G4String tempStr;
+  G4int tempInt;
+
+  std::ifstream ifpNode;
+
+  ifpNode.open((fPhantomDataPath + "/" + nodeFile).c_str());
+  if(!ifpNode.is_open())
+  {
+    G4Exception("TETModelImport::DataRead","",FatalErrorInArgument,
+                G4String("      There is no " + nodeFile ).c_str());
+  }
+  G4cout << "  Opening TETGEN node (vertex points: x y z) file '"
+         << nodeFile << "'" <<G4endl;
+
+  G4int numVertex;
+  G4double xPos, yPos, zPos;
+  G4double xMin(DBL_MAX), yMin(DBL_MAX), zMin(DBL_MAX);
+  G4double xMax(DBL_MIN), yMax(DBL_MIN), zMax(DBL_MIN);
+
+  ifpNode >> numVertex >> tempInt >> tempInt >> tempInt;
+
+  for(G4int i=0; i<numVertex; ++i)
+  {
+    ifpNode >> tempInt >> xPos >> yPos >> zPos;
+ 
+    xPos*=cm;
+    yPos*=cm;
+    zPos*=cm;
+
+    fVertexVector.push_back(G4ThreeVector(xPos, yPos, zPos));
+
+    if (xPos < xMin) xMin = xPos;
+    if (xPos > xMax) xMax = xPos;
+    if (yPos < yMin) yMin = yPos;
+    if (yPos > yMax) yMax = yPos;
+    if (zPos < zMin) zMin = zPos;
+    if (zPos > zMax) zMax = zPos;
+  }
+
+  fBoundingBox_Min = G4ThreeVector(xMin,yMin,zMin);
+  fBoundingBox_Max = G4ThreeVector(xMax,yMax,zMax);
+  fPhantomSize = G4ThreeVector(xMax-xMin,yMax-yMin,zMax-zMin);
+
+  ifpNode.close();
+
+  std::ifstream ifpEle;
+
+  ifpEle.open((fPhantomDataPath + "/" + eleFile).c_str());
+  if(!ifpEle.is_open())
+  {
+    G4Exception("TETModelImport::DataRead","",FatalErrorInArgument,
+                G4String("      There is no " + eleFile ).c_str());
+  }
+  G4cout << "  Opening TETGEN elements (tetrahedron with node No.) file '"
+         << eleFile << "'" <<G4endl;
+
+  G4int numEle;
+  ifpEle >> numEle  >> tempInt >> tempInt;
+
+  for(G4int i=0; i<numEle; ++i)
+  {
+    ifpEle >> tempInt;
+    auto* ele = new G4int[4];
+    for(G4int j=0;j<4;j++)
+    {
+      ifpEle >> tempInt;
+      ele[j]=tempInt;
+    }
+    fEleVector.push_back(ele);
+    ifpEle >> tempInt;
+    fMaterialVector.push_back(tempInt);
+
+    fTetVector.push_back(new G4Tet("Tet_Solid",
+                                   fVertexVector[ele[0]],
+                                   fVertexVector[ele[1]],
+                                   fVertexVector[ele[2]],
+                                   fVertexVector[ele[3]]));
+
+    auto FindIter = fVolumeMap.find(fMaterialVector[i]);
+ 
+    if(FindIter!=fVolumeMap.end())
+    {
+      FindIter->second += fTetVector[i]->GetCubicVolume();
+      fNumTetMap[fMaterialVector[i]]++;
+    }
+    else
+    {
+      fVolumeMap[fMaterialVector[i]] = fTetVector[i]->GetCubicVolume();
+      fNumTetMap[fMaterialVector[i]] = 1;
+    }
+  }
+  ifpEle.close();
+}
+
+void TETModelImport::MaterialRead(G4String materialFile)
+{
+  std::ifstream ifpMat;
+
+  ifpMat.open((fPhantomDataPath + "/" + materialFile).c_str());
+  if(!ifpMat.is_open())
+  {
+    G4Exception("TETModelImport::DataRead","",FatalErrorInArgument,
+    G4String("      There is no " + materialFile ).c_str());
+  }
+
+  G4cout << "  Opening material file '" << materialFile << "'" <<G4endl;
+
+  char read_data[50];
+  char* token;
+  G4double zaid;
+  G4double fraction;
+  G4String MaterialName;
+  G4double density;
+  G4int i=0;
+
+  while(!ifpMat.eof())
+  {
+    ifpMat >> read_data;
+    ifpMat >> MaterialName;
+    ifpMat >> read_data;
+    density = std::atof(read_data);
+    ifpMat >> read_data;
+    ifpMat >> read_data;
+    token = std::strtok(read_data,"m");
+    G4int matID = std::atoi(token);
+    fMaterialIndex.push_back(matID);
+    fOrganNameMap[matID]= MaterialName;
+    fDensityMap[matID] = density*g/cm3;
+
+    for(i=0 ;  ; ++i)
+    {
+      ifpMat >> read_data;
+      if(std::strcmp(read_data, "C")==0 || ifpMat.eof()) break;
+
+      zaid = (G4int)(std::atoi(read_data)/1000);
+      ifpMat >> read_data;
+      fraction = -1.0 * std::atof(read_data);
+      fMaterialIndexMap[matID].push_back(std::make_pair(G4int(zaid), fraction));
+    }
+  }
+  ifpMat.close();
+
+  G4NistManager* nistManager = G4NistManager::Instance();
+
+  for(i=0;i<(G4int)fMaterialIndex.size();++i)
+  {
+    G4int idx = fMaterialIndex[i];
+    auto* mat = new G4Material(fOrganNameMap[idx], fDensityMap[idx],
+                               G4int(fMaterialIndexMap[idx].size()),
+                               kStateSolid, NTP_Temperature, STP_Pressure);
+    for(G4int j=0;j<G4int(fMaterialIndexMap[idx].size());++j)
+    {
+      mat->AddElement(nistManager->FindOrBuildElement(fMaterialIndexMap[idx][j].first),
+                                                      fMaterialIndexMap[idx][j].second);
+    }
+    fMaterialMap[idx]=mat;
+    fMassMap[idx]=fDensityMap[idx]*fVolumeMap[idx];
+  }
+}
+
+void TETModelImport::ColourRead()
+{
+  std::ifstream ifpColour;
+
+  ifpColour.open((fPhantomDataPath + "/" + "colour.dat").c_str());
+  if(!ifpColour.is_open())
+  {
+    G4Exception("TETModelImport::DataRead","",FatalErrorInArgument,
+                G4String("Colour data file was not found ").c_str());
+  }
+
+  G4cout << "  Opening colour data file 'colour.dat'" <<G4endl;
+
+  G4int organID;
+  G4double red, green, blue, alpha;
+  while( ifpColour >> organID >> red >> green >> blue >> alpha )
+  {
+    fColourMap[organID] = G4Colour(red, green, blue, alpha);
+  }
+
+  ifpColour.close();
+}
+
+void TETModelImport::PrintMaterialInfomation()
+{
+  G4cout << G4endl
+         << std::setw(9)  << "Organ ID"
+         << std::setw(11) << "# of Tet"
+         << std::setw(11) << "vol [cm3]"
+         << std::setw(11) << "d [g/cm3]"
+         << std::setw(11) << "mass [g]"
+         << "\t" << "organ/tissue"<< G4endl ;
+
+  G4cout << "--------------------------------------------------------------------------------"<<G4endl;
+
+  std::map<G4int, G4Material*>::const_iterator matIter;
+  G4cout<<std::setiosflags(std::ios::fixed);
+  G4cout.precision(3);
+  for(matIter=fMaterialMap.cbegin(); matIter!=fMaterialMap.cend(); ++matIter)
+  {
+    G4int idx = matIter->first;
+    G4cout << std::setw(9)  << idx
+           << std::setw(11) << fNumTetMap[idx]
+           << std::setw(11) << fVolumeMap[idx]/cm3
+           << std::setw(11) << fMaterialMap[idx] ->GetDensity()/(g/cm3)
+           << std::setw(11) << fMassMap[idx]/g
+           << "\t"<<fMaterialMap[idx]->GetName() << G4endl;
+  }
+}
+
+|||||||| TETParameterisation.cc |||||||||
+
+#include "TETParameterisation.hh"
+#include "G4LogicalVolume.hh"
+#include "G4VisExecutive.hh"
+#include "G4RunManager.hh"
+
+TETParameterisation::TETParameterisation(TETModelImport* _tetData)
+: G4VPVParameterisation(), fTetData(_tetData)
+{
+ auto colourMap =  fTetData->GetColourMap();
+ for(auto colour : colourMap){	
+     fVisAttMap[colour.first] = new G4VisAttributes(colour.second);
+	}
+
+ if(colourMap.size()) fIsforVis = true;
+ else                 fIsforVis = false;
+}
+
+G4VSolid* TETParameterisation::ComputeSolid(const G4int copyNo, G4VPhysicalVolume* )
+{
+ return fTetData->GetTetrahedron(copyNo);
+}
+
+void TETParameterisation::ComputeTransformation(const G4int, G4VPhysicalVolume*) const
+{}
+
+G4Material* TETParameterisation::ComputeMaterial(const G4int copyNo,
+                                                 G4VPhysicalVolume* phy,
+                                                 const G4VTouchable* )
+{
+    G4int materialIndex = fTetData->GetMaterialIndex(copyNo);
+    G4Material* material = fTetData->GetMaterial(materialIndex);
+    phy->GetLogicalVolume()->SetMaterial(material);
+
+    if(fIsforVis) {
+        phy->GetLogicalVolume()->SetVisAttributes(fVisAttMap[materialIndex]);
+    }
+    return material;
+}
+
+
+|||||||| TETPhysicsList.cc |||||||||
+
+#include "TETPhysicsList.hh"
+
+#include "G4DecayPhysics.hh"
+#include "G4RadioactiveDecayPhysics.hh"
+#include "G4HadronPhysicsQGSP_BIC_HP.hh"
+#include "G4HadronElasticPhysicsHP.hh"
+#include "G4IonPhysics.hh"
+#include "G4SystemOfUnits.hh"
+
+// ========================================================================
+// MODIFICATION: Include header for the G4EmStandardPhysics_option4 list
+// ========================================================================
+#include "G4EmStandardPhysics_option4.hh"
+
+TETPhysicsList::TETPhysicsList() : G4VModularPhysicsList() {
+  SetVerboseLevel(1);
+
+  // Standard hadron, ion, and decay physics
+  RegisterPhysics(new G4DecayPhysics());
+  RegisterPhysics(new G4RadioactiveDecayPhysics());
+  RegisterPhysics(new G4HadronElasticPhysicsHP());
+  RegisterPhysics(new G4HadronPhysicsQGSP_BIC_HP());
+  RegisterPhysics(new G4IonPhysics());
+
+  // ========================================================================
+  // MODIFICATION: Register the most recommended EM Physics list for dosimetry
+  // ========================================================================
+  RegisterPhysics(new G4EmStandardPhysics_option4());
+
+}
+
+TETPhysicsList::~TETPhysicsList() {}
+
+void TETPhysicsList::SetCuts() {
+  G4double defaultCutValue = 0.01 * mm;
+  SetCutValue(defaultCutValue, "gamma");
+  SetCutValue(defaultCutValue, "e-");
+  SetCutValue(defaultCutValue, "e+");
+  SetCutValue(defaultCutValue, "proton");
+}
+
+|||||||| TETPrimaryGeneratorAction.cc |||||||||
+
+#include "TETPrimaryGeneratorAction.hh"
+
+TETPrimaryGeneratorAction::TETPrimaryGeneratorAction()
+:G4VUserPrimaryGeneratorAction(), fGeneralParticleSource(nullptr)
+{
+ fGeneralParticleSource = new G4GeneralParticleSource();
+}
+
+TETPrimaryGeneratorAction::~TETPrimaryGeneratorAction()
+{
+ delete fGeneralParticleSource;
+}
+
+void TETPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
+{
+ fGeneralParticleSource->GeneratePrimaryVertex(anEvent);
+}
+
+|||||||| TETPSEnergyDeposit.cc |||||||||
+
+#include "TETPSEnergyDeposit.hh"
+#include "G4Step.hh"
+#include "G4VTouchable.hh"
+
+TETPSEnergyDeposit::TETPSEnergyDeposit(G4String name, TETModelImport* _tetData)
+  : G4PSEnergyDeposit(name), fTetData(_tetData)
+{}
+
+G4int TETPSEnergyDeposit::GetIndex(G4Step* aStep)
+{
+  const auto& touchable = aStep->GetPreStepPoint()->GetTouchable();
+  G4int copyNo = touchable->GetCopyNumber();
+  return fTetData->GetMaterialIndex(copyNo);
+}
+
+|||||||| TETPSKerma.cc |||||||||
+
+#include "TETPSKerma.hh"
+#include "G4SystemOfUnits.hh"
+#include "G4Track.hh"
+#include "G4VProcess.hh"
+#include "G4ParticleDefinition.hh"
+#include "G4Electron.hh"
+#include "G4Positron.hh"
+#include "G4Gamma.hh"
+
+TETPSKerma::TETPSKerma(G4String name, G4int depth)
+  : G4VPrimitiveScorer(name, depth), HCID(-1), EvtMap(0)
+{}
+
+TETPSKerma::~TETPSKerma()
+{}
+
+void TETPSKerma::Initialize(G4HCofThisEvent* HCE)
+{
+  EvtMap = new G4THitsMap<G4double>(GetMultiFunctionalDetector()->GetName(), GetName());
+  if(HCID < 0) {
+    HCID = GetCollectionID(0);
+  }
+  HCE->AddHitsCollection(HCID, EvtMap);
+}
+
+G4bool TETPSKerma::ProcessHits(G4Step* aStep, G4TouchableHistory*)
+{
+  // This scorer only considers energy transferred from photons
+  if (aStep->GetTrack()->GetDefinition() != G4Gamma::Gamma()) return false;
+
+  // Get the secondary tracks from the step
+  const std::vector<const G4Track*>* secondaries = aStep->GetSecondaryInCurrentStep();
+  if (secondaries->empty()) return false;
+
+  G4double energyDeposit = 0.;
+
+  // Sum the kinetic energy of all secondary electrons and positrons
+  for (const auto& track : *secondaries) {
+    if (track->GetDefinition() == G4Electron::Electron() || track->GetDefinition() == G4Positron::Positron()) {
+      energyDeposit += track->GetKineticEnergy();
+    }
+  }
+
+  // If energy was transferred, add it to the hits map
+  if (energyDeposit > 0.) {
+    G4int index = GetIndex(aStep);
+    EvtMap->add(index, energyDeposit);
+    return true;
+  }
+
+  return false;
+}
+
+void TETPSKerma::EndOfEvent(G4HCofThisEvent*)
+{}
+
+void TETPSKerma::clear()
+{
+  EvtMap->clear();
+}
+
+void TETPSKerma::DrawAll()
+{}
+
+void TETPSKerma::PrintAll()
+{
+  G4cout << " PrimitiveScorer " << GetName() << G4endl;
+  G4cout << " Number of entries " << EvtMap->entries() << G4endl;
+  for (const auto& [copyNb, edep] : *(EvtMap->GetMap())) {
+    G4cout << "  copy no.: " << copyNb
+           << "  Kerma: " << *(edep) / GetUnitValue()
+           << " [" << GetUnit() << "]"
+           << G4endl;
+  }
+}
+
+|||||||| TETRun.cc |||||||||
+
+#include "TETRun.hh"
+#include "G4SystemOfUnits.hh" 
+
+TETRun::TETRun()
+:G4Run(), fCollID_phantom(-1), fCollID_air(-1)
+{
+    
+    G4SDManager* sdm = G4SDManager::GetSDMpointer();
+    if(sdm) {
+      fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
+      fCollID_air = sdm->GetCollectionID("AirSD/kerma");
+    }
+}
+
+TETRun::~TETRun()
+{
+ fEdepMap.clear();
+}
+
+void TETRun::RecordEvent(const G4Event* event)
+{
+    G4HCofThisEvent* HCE = event->GetHCofThisEvent();
+    if (!HCE) return;
+    
+    // The collection IDs are now guaranteed to be initialized, so we can
+    // proceed directly to checking if the hits collections are valid.
+
+    // Safely process hits for the phantom
+    if (fCollID_phantom >= 0) {
+        auto* phantomEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_phantom));
+        if (phantomEvtMap) {
+            for (auto const& [copyNb, edep] : *phantomEvtMap->GetMap()) {
+                fEdepMap[copyNb].first += *edep;
+                fEdepMap[copyNb].second += (*edep) * (*edep);
+            }
+        }
+    }
+
+    // Safely process hits for the air kerma calculation
+    if (fCollID_air >= 0) {
+        auto* airEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_air));
+        if (airEvtMap) {
+            for (auto const& [copyNb, kerma] : *airEvtMap->GetMap()) {
+                fEdepMap[copyNb].first += *kerma;
+                fEdepMap[copyNb].second += (*kerma) * (*kerma);
+            }
+        }
+    }
+}
+
+
+void TETRun::Merge(const G4Run* run)
+{
+ EDEPMAP localMap = static_cast<const TETRun*>(run)->fEdepMap;
+
+ for(auto const& [copyNb, data] : localMap){
+	 fEdepMap[copyNb].first  += data.first;
+     fEdepMap[copyNb].second += data.second;
+	}
+
+ G4Run::Merge(run);
+}
+
+|||||||| TETRunAction.cc |||||||||
+
+#include "TETRunAction.hh"
+#include "G4NistManager.hh"
+
+TETRunAction::TETRunAction(const TETDetectorConstruction* det, G4String _output)
+:G4UserRunAction(), fDetector(det), fRun(nullptr), fNumOfEvent(0), fRunID(0), fOutputFile(_output)
+{
+    if(fDetector) fTetData = fDetector->GetTetData();
+    else fTetData = nullptr;
+}
+
+
+G4Run* TETRunAction::GenerateRun()
+{
+    fRun = new TETRun();
+    return fRun;
+}
+
+void TETRunAction::BeginOfRunAction(const G4Run* aRun)
+{
+    fNumOfEvent = aRun->GetNumberOfEventToBeProcessed();
+    G4RunManager::GetRunManager()->SetPrintProgress(int(fNumOfEvent*0.1));
+}
+
+void TETRunAction::EndOfRunAction(const G4Run* aRun)
+{
+    if(!isMaster) return;
+
+    fRunID = aRun->GetRunID();
+
+    if (fTetData) {
+        std::ofstream ofs(fOutputFile.c_str());
+        PrintResult(ofs);
+        ofs.close();
+        PrintResult(G4cout);
+    }
+    else {
+        std::ofstream ofs(fOutputFile.c_str());
+        PrintAirKermaResult(ofs);
+        ofs.close();
+        PrintAirKermaResult(G4cout);
+    }
+}
+
+void TETRunAction::PrintAirKermaResult(std::ostream &out)
+{
+    using namespace std;
+    EDEPMAP edepMap = *fRun->GetEdepMap();
+
+    out << G4endl
+        << "=====================================================================" << G4endl
+        << " Run #" << fRunID << " / Number of event processed : " << fNumOfEvent    << G4endl
+        << "=====================================================================" << G4endl;
+
+    auto kermaData = edepMap.find(0); // Kerma is scored with index 0 in a non-parameterised volume
+
+    if (kermaData == edepMap.end()) {
+        out << " No energy was transferred in this run (no kerma scored)." << G4endl;
+    } else {
+        G4double totalEnergyTransferred = kermaData->second.first;
+        G4double totalEnergyTransferred2 = kermaData->second.second;
+
+        G4double airMass = fDetector->GetScoringVolumeMass();
+
+        G4double meanKermaPerEvent = 0.0;
+        G4double relativeE = 1.0;
+
+        if (fNumOfEvent > 1 && airMass > 0) {
+            meanKermaPerEvent = (totalEnergyTransferred / airMass) / fNumOfEvent;
+            
+            G4double kerma_sum  = totalEnergyTransferred / airMass;
+            G4double kerma2_sum = totalEnergyTransferred2 / (airMass * airMass);
+
+            G4double variance = (kerma2_sum/fNumOfEvent - (kerma_sum/fNumOfEvent)*(kerma_sum/fNumOfEvent));
+            variance = variance / (fNumOfEvent - 1);
+            
+            if (meanKermaPerEvent > 0) {
+                relativeE = sqrt(variance) / meanKermaPerEvent;
+            }
+            
+            out << " Air Kerma Calculation Result:" << G4endl;
+            out << " -----------------------------" << G4endl;
+            out << " Total Energy Transferred to Air Box: " << scientific << G4BestUnit(totalEnergyTransferred, "Energy") << G4endl;
+            out << " Mass of Scoring Air Box: " << fixed << setprecision(6) << G4BestUnit(airMass, "Mass") << G4endl;
+            out << " Air Kerma per source particle: " << scientific << meanKermaPerEvent / (joule/kg) << " Gy/source" << G4endl;
+            out << " Relative Error: " << fixed << setprecision(4) << relativeE << G4endl;
+        } else {
+             out << " Could not calculate Kerma (NumOfEvent <= 1 or AirMass is zero)." << G4endl;
+        }
+    }
+
+    out << "=====================================================================" << G4endl << G4endl;
+}
+
+void TETRunAction::PrintResult(std::ostream &out)
+{
+    using namespace std;
+    EDEPMAP edepMap = *fRun->GetEdepMap();
+
+    out << G4endl
+        << "=====================================================================" << G4endl
+        << " Run #" << fRunID << " / Number of event processed : " << fNumOfEvent    << G4endl
+        << "=====================================================================" << G4endl
+        << "organ ID| "
+        << setw(19) << "Organ Mass (g)"
+        << setw(19) << "Dose (Gy/source)"
+        << setw(19) << "Relative Error" << G4endl;
+
+    out.precision(3);
+    auto massMap = fTetData->GetMassMap();
+    for(auto const& [organID, mass] : massMap){
+        G4double meanDose = 0.0;
+        G4double relativeE = 1.0;
+        if (fNumOfEvent > 1 && mass > 0) {
+            auto edepData = edepMap.find(organID);
+            if(edepData != edepMap.end()){
+                G4double totalEdep = edepData->second.first;
+                G4double totalEdep2 = edepData->second.second;
+
+                meanDose = (totalEdep / mass) / fNumOfEvent;
+                G4double dose_sum = totalEdep / mass;
+                G4double dose2_sum = totalEdep2 / (mass*mass);
+                
+                G4double variance = (dose2_sum/fNumOfEvent - (dose_sum/fNumOfEvent)*(dose_sum/fNumOfEvent));
+                variance = variance / (fNumOfEvent - 1);
+
+                if (meanDose > 0) {
+                    relativeE = sqrt(variance) / meanDose;
+                }
+            }
+        }
+
+        out << setw(8)  << organID << "| "
+            << setw(19) << fixed      << mass/g;
+        out << setw(19) << scientific << meanDose/(joule/kg);
+        out << setw(19) << fixed      << relativeE << G4endl;
+    }
+    out << "=====================================================================" << G4endl << G4endl;
+}
+
+|||||||| TETSteppingAction.cc |||||||||
+
+#include "TETSteppingAction.hh"
+#include "G4Track.hh"
+
+TETSteppingAction::TETSteppingAction()
+: G4UserSteppingAction(), fKCarTolerance(1.0000000000000002e-07), fStepCounter(0),
+  fCheckFlag(false)
+{}
+
+void TETSteppingAction::UserSteppingAction(const G4Step* step)
+{
+ G4Track* theTrack = step->GetTrack();
+ G4bool CheckingLength = (step->GetStepLength() < fKCarTolerance);
+ if(CheckingLength)
+ {
+  ++fStepCounter;
+  if( fCheckFlag && fStepCounter>=5 )
+  {
+   theTrack->SetTrackStatus(fStopAndKill);
+   fStepCounter=0;
+   fCheckFlag=false;
+}
+ else if(fStepCounter>=5 )
+  {
+   theTrack->SetPosition(theTrack->GetPosition() + theTrack->GetMomentumDirection()*fKCarTolerance);
+   fCheckFlag=true;
+  }
+ }
+else {
+    fStepCounter=0;
+    fCheckFlag=false;
+ }
+}
+
+
+|||||||||||||||||| ICRP145phantoms.cc (main) ||||||||||||
+
+//
+// ********************************************************************
+// * License and Disclaimer                                           *
+// * *
+// * The  Geant4 software  is  copyright of the Copyright Holders  of *
+// * the Geant4 Collaboration. It is provided  under  the terms and   *
+// * conditions of the Geant4 Software License,  included in the file *
+// * LICENSE and available at  http://cern.ch/geant4/license . These  *
+// * include a list of copyright holders.                             *
+// * *
+// * Neither the authors of this software system, nor their employing *
+// * institutes,nor the agencies providing financial support for this *
+// * work  make  any representation or  warranty, express or implied, *
+// * regarding  this  software system or assume any liability for its *
+// * use.  Please see the license in the file  LICENSE  and URL above *
+// * for the full disclaimer and the limitation of liability.         *
+// * *
+// * This  code  implementation is the result of  the  scientific and *
+// * technical work of the GEANT4 collaboration.                      *
+// * By using,  copying,  modifying or  distributing the software (or *
+// * any work based  on the software)  you  agree  to acknowledge its *
+// * use  in  resulting  scientific  publications,  and indicate your *
+// * acceptance of all terms of the Geant4 Software license.          *
+// ********************************************************************
+//
+// Author: Haegin Han & Gemini
+// Contributor: Min Cheol Han, Bangho Shin, Chansoo Choi, Yeon Soo Yeom, 
+//              Jonghwi Jeong, Chan Hyeong Kim
+// Reference: ICRP Publication 145. Ann. ICRP 49(3), 2020.
+// Geant4 Contributors: J. Allison and S. Guatelli
+//
+#include "TETDetectorConstruction.hh"
+#include "TETModelImport.hh"
+#include "TETActionInitialization.hh"
+#include "G4RunManagerFactory.hh"
+#include "G4UImanager.hh"
+#include "G4UIterminal.hh"
+#include "G4VisExecutive.hh"
+#include "G4UIExecutive.hh"
+#include "Randomize.hh"
+#include "TETPhysicsList.hh"
+
+void PrintUsage()
+{
+    G4cerr << "Usage: ./ICRP145phantoms -m [MACRO] -o [OUTPUT] [-f (female phantom)] [--air-kerma (run in air kerma mode)]" << G4endl;
+    G4cerr << "Example (Phantom): ./ICRP145phantoms -m xray.mac -o xray.out" << G4endl;
+    G4cerr << "Example (Air Kerma): ./ICRP145phantoms -m air_kerma.mac -o air_kerma.out --air-kerma" << G4endl;
+}
+
+int main(int argc, char** argv)
+{
+    G4String macro;
+    G4String output;
+    G4bool isAF(false);
+    G4bool isAirKermaMode(false);
+    G4UIExecutive* ui = nullptr;
+    for (G4int i = 1; i < argc; i++) {
+        if (G4String(argv[i]) == "-m") {
+            macro = argv[i+1];
+            i++;
+        }
+        else if (G4String(argv[i]) == "-o") {
+            output = argv[i+1];
+            i++;
+        }
+        else if (G4String(argv[i]) == "-f") {
+            isAF = true;
+        }
+        else if (G4String(argv[i]) == "--air-kerma") {
+            isAirKermaMode = true;
+        }
+        else {
+            PrintUsage();
+            return 1;
+        }
+    }
+
+    if (!macro.size()) {
+        ui = new G4UIExecutive(argc, argv);
+    }
+    else if (!output.size()) {
+        output = macro + ".out";
+    }
+    
+    auto* runManager = G4RunManagerFactory::CreateRunManager();
+    G4int nThreads = 4;
+    runManager->SetNumberOfThreads(nThreads);
+    
+    TETModelImport* tetData = nullptr;
+    if (!isAirKermaMode) {
+        tetData = new TETModelImport(isAF, ui);
+    }
+
+    // ========================================================================
+    // MODIFIED BLOCK: Correctly instantiate and pass the detector construction
+    // ========================================================================
+    // 1. Create the detector construction and store it in a variable.
+    auto* detectorConstruction = new TETDetectorConstruction(tetData, isAirKermaMode);
+    
+    // 2. Initialize the detector with the run manager.
+    runManager->SetUserInitialization(detectorConstruction);
+    
+    // 3. Initialize the physics list.
+    runManager->SetUserInitialization(new TETPhysicsList());    
+    
+    // 4. Pass the CORRECT pointer (detectorConstruction) to the action initialization.
+    runManager->SetUserInitialization(new TETActionInitialization(detectorConstruction, output));
+    // ========================================================================
+    
+    runManager->Initialize();
+
+    G4VisManager* visManager = new G4VisExecutive;
+    visManager->Initialise();
+    
+    G4UImanager* UImanager = G4UImanager::GetUIpointer();
+
+    if (!ui) {
+        G4String command = "/control/execute ";
+        UImanager->ApplyCommand(command + macro);
+    }
+    else {
+        UImanager->ApplyCommand("/control/execute init_vis.mac");
+        ui->SessionStart();
+        delete ui;
+    }
+
+    delete visManager;
+    delete runManager;
+}
+

@@ -1,0 +1,442 @@
+||||||||||| ICRP145StandaloneVisAction.hh |||||||||||
+
+#ifndef ICRP145STANDALONEVISACTION_HH
+#define ICRP145STANDALONEVISACTION_HH
+
+#include "G4VUserVisAction.hh"
+#include "globals.hh"
+
+class G4UIExecutive;
+class TETDetectorConstruction;
+
+class ICRP145StandaloneVisAction: public G4VUserVisAction {
+public:
+  ICRP145StandaloneVisAction(G4bool sex, G4UIExecutive* ui);
+private:
+  void Draw() override;
+  TETDetectorConstruction* fTETDetectorConstruction = nullptr;
+};
+
+#endif
+
+||||||||||| TETActionInitialization.hh |||||||||||
+
+#ifndef TETActionInitialization_h
+#define TETActionInitialization_h 1
+
+#include "G4VUserActionInitialization.hh"
+#include "G4String.hh"
+#include "TETRunAction.hh"
+#include "TETSteppingAction.hh"
+#include "TETPrimaryGeneratorAction.hh"
+
+// Forward declaration to avoid circular dependencies
+class TETDetectorConstruction; 
+
+// *********************************************************************
+// This UserActionInitialization class initializes UserAction classes
+// *********************************************************************
+
+class TETActionInitialization : public G4VUserActionInitialization
+{
+public:
+ // =================================================================================
+ //                *** MODIFICATION: CONSTRUCTOR SIGNATURE UPDATED ***
+ // =================================================================================
+ // The constructor now takes a pointer to the TETDetectorConstruction class.
+ explicit TETActionInitialization(const TETDetectorConstruction* det, G4String outputFileName);
+ virtual ~TETActionInitialization() = default;
+
+ virtual void BuildForMaster() const;
+ virtual void Build() const;
+
+private:
+ // =================================================================================
+ //                  *** MODIFICATION: MEMBER VARIABLE ADDED ***
+ // =================================================================================
+ const TETDetectorConstruction* fDetector; // Pointer to the detector
+ G4String fOutput;
+};
+#endif
+
+
+||||||||||| TETDetectorConstruction .hh |||||||||||
+
+#ifndef TETDetectorConstruction_h
+#define TETDetectorConstruction_h 1
+
+#include "G4VUserDetectorConstruction.hh"
+#include "globals.hh"
+#include "G4ThreeVector.hh"
+#include "G4NistManager.hh"
+#include "G4Box.hh"
+#include "G4LogicalVolume.hh"
+#include "G4VPhysicalVolume.hh"
+#include "G4PVPlacement.hh"
+#include "G4PVParameterised.hh"
+#include "G4SDManager.hh"
+#include "G4MultiFunctionalDetector.hh"
+#include "G4PSEnergyDeposit.hh"
+#include "G4SystemOfUnits.hh"
+#include "G4PhysicalConstants.hh"
+
+#include "TETModelImport.hh"
+#include "TETParameterisation.hh"
+#include "TETPSEnergyDeposit.hh"
+#include "TETPSKerma.hh" 
+
+class TETDetectorConstruction : public G4VUserDetectorConstruction
+{
+public:
+    TETDetectorConstruction(TETModelImport* tetData, G4bool airKermaMode = false);
+    virtual ~TETDetectorConstruction();
+
+public:
+    virtual G4VPhysicalVolume* Construct();
+    virtual void ConstructSDandField();
+    
+    G4double GetScoringVolumeMass() const { return fScoringVolumeMass; }
+    // Getter for the TETModelImport data, needed by RunAction
+    TETModelImport* GetTetData() const { return fTetData; }
+
+private:
+    void SetupWorldGeometry();
+    void ConstructPhantom();
+    G4VPhysicalVolume* ConstructForAirKerma();
+    void PrintPhantomInformation();
+
+    G4VPhysicalVolume* fWorldPhysical;
+    G4LogicalVolume* fContainer_logic;
+    TETModelImport* fTetData;
+    G4LogicalVolume* fTetLogic;
+    G4LogicalVolume* fAirBox_logic;
+    G4bool             fAirKermaMode;
+    G4ThreeVector      fPhantomSize;
+    G4ThreeVector      fPhantomBoxMin;
+    G4ThreeVector      fPhantomBoxMax;
+    G4int              fNOfTetrahedrons;
+    G4double           fScoringVolumeMass;
+};
+
+#endif
+
+
+||||||||||| TETModelImport.hh |||||||||||
+
+#ifndef TETModelImport_h
+#define TETModelImport_h 1
+
+#include <stdlib.h>
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <vector>
+#include <map>
+
+#include "G4UIExecutive.hh"
+#include "G4SystemOfUnits.hh"
+#include "G4PhysicalConstants.hh"
+#include "G4ThreeVector.hh"
+#include "G4String.hh"
+#include "G4Tet.hh"
+#include "G4NistManager.hh"
+#include "G4Material.hh"
+#include "G4Colour.hh"
+
+class TETModelImport
+{
+public:
+ TETModelImport(G4bool isAF, G4UIExecutive* ui);
+ virtual ~TETModelImport() {};
+ 
+ G4String      GetPhantomName()           { return fPhantomName; };
+ G4Material* GetMaterial(G4int idx)     { return fMaterialMap[idx];}
+ G4int         GetNumTetrahedron()        { return fTetVector.size();}
+ G4int         GetMaterialIndex(G4int idx){ return fMaterialVector[idx]; }
+ G4Tet* GetTetrahedron(G4int idx)  { return fTetVector[idx]; }
+ G4double      GetVolume(G4int idx)       { return fVolumeMap[idx]; }
+ std::map<G4int, G4double> GetMassMap()   { return fMassMap; }
+ std::map<G4int, G4Colour> GetColourMap() { return fColourMap; }
+ G4ThreeVector GetPhantomSize()           { return fPhantomSize; }
+ G4ThreeVector GetPhantomBoxMin()         { return fBoundingBox_Min; }
+ G4ThreeVector GetPhantomBoxMax()         { return fBoundingBox_Max; }
+
+private:
+ void DataRead(G4String, G4String);
+ void MaterialRead(G4String);
+ void ColourRead();
+ void PrintMaterialInfomation();
+
+ G4String fPhantomDataPath;
+ G4String fPhantomName;
+
+ G4ThreeVector fBoundingBox_Min;
+ G4ThreeVector fBoundingBox_Max;
+ G4ThreeVector fPhantomSize;
+
+ std::vector<G4ThreeVector> fVertexVector;
+ std::vector<G4Tet*>        fTetVector;
+ std::vector<G4int*>        fEleVector;
+ std::vector<G4int>         fMaterialVector;
+ std::map<G4int, G4int>     fNumTetMap;
+ std::map<G4int, G4double>  fVolumeMap;
+ std::map<G4int, G4double>  fMassMap;
+ std::map<G4int, G4Colour>  fColourMap;
+
+ std::map<G4int, std::vector<std::pair<G4int, G4double>>> fMaterialIndexMap;
+ std::vector<G4int>                                       fMaterialIndex;
+ std::map<G4int, G4Material*>                             fMaterialMap;
+ std::map<G4int, G4double>                                fDensityMap;
+ std::map<G4int, G4String>                                fOrganNameMap;
+};
+
+#endif
+
+
+||||||||||| TETParameterisation.hh |||||||||||
+
+#ifndef TETParameterisation_h
+#define TETParameterisation_h 1
+
+#include "TETModelImport.hh"
+#include "globals.hh"
+#include "G4VPVParameterisation.hh"
+#include "G4VSolid.hh"
+#include "G4Material.hh"
+#include "G4VisAttributes.hh"
+#include <map>
+
+class G4VPhysicalVolume;
+
+class TETParameterisation : public G4VPVParameterisation
+{
+  public:
+    explicit TETParameterisation(TETModelImport* tetData);
+    virtual ~TETParameterisation() = default;
+    
+    virtual G4VSolid* ComputeSolid(const G4int copyNo, G4VPhysicalVolume* ) override;
+    virtual void ComputeTransformation(const G4int,G4VPhysicalVolume*) const override;
+    virtual G4Material* ComputeMaterial(const G4int copyNo, G4VPhysicalVolume* phy, const G4VTouchable*) override;
+
+  private:
+    TETModelImport* fTetData;
+    std::map<G4int, G4VisAttributes*>  fVisAttMap;
+    G4bool                             fIsforVis;
+};
+
+#endif
+
+
+||||||||||| TETPhysicsList.hh |||||||||||
+
+#ifndef TETPhysicsList_h
+#define TETPhysicsList_h 1
+
+#include "G4VModularPhysicsList.hh"
+#include "globals.hh"
+
+class TETPhysicsList : public G4VModularPhysicsList {
+public:
+  TETPhysicsList();
+  virtual ~TETPhysicsList();
+  virtual void SetCuts();
+};
+
+#endif
+
+
+||||||||||| TETPrimaryGeneratorAction.hh |||||||||||
+
+#ifndef TETPrimaryGeneratorAction_h
+#define TETPrimaryGeneratorAction_h 1
+
+#include "G4VUserPrimaryGeneratorAction.hh"
+#include "globals.hh"
+#include "G4Event.hh"
+#include "G4GeneralParticleSource.hh"
+#include "G4SystemOfUnits.hh"
+
+class TETPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
+{
+public:
+    explicit TETPrimaryGeneratorAction();
+    virtual ~TETPrimaryGeneratorAction();
+
+public:
+    virtual void GeneratePrimaries(G4Event* anEvent) override;
+
+private:
+    G4GeneralParticleSource* fGeneralParticleSource;
+};
+#endif
+
+
+||||||||||| TETPSEnergyDeposit.hh |||||||||||
+
+#ifndef TETPSEnergyDeposit_h
+#define TETPSEnergyDeposit_h 1
+
+#include "G4PSEnergyDeposit.hh"
+#include "TETModelImport.hh"
+
+class TETPSEnergyDeposit : public G4PSEnergyDeposit
+{
+ public:
+ explicit TETPSEnergyDeposit(G4String name,TETModelImport* _tetData);
+ virtual ~TETPSEnergyDeposit() = default;
+
+ protected:
+ virtual G4int GetIndex(G4Step*);
+
+ private:
+ TETModelImport* fTetData;
+};
+
+#endif
+
+
+||||||||||| TETPSKerma.hh |||||||||||
+
+#ifndef TETPSKerma_h
+#define TETPSKerma_h 1
+
+#include "G4VPrimitiveScorer.hh"
+#include "G4THitsMap.hh"
+
+class G4Step;
+class G4TouchableHistory;
+
+// *********************************************************************
+//  This class is a primitive scorer that scores the total kinetic
+//  energy of secondary electrons and positrons produced by photons.
+//  The scored value is divided by the mass of the volume to give Kerma.
+// *********************************************************************
+
+class TETPSKerma : public G4VPrimitiveScorer
+{
+  public:
+    TETPSKerma(G4String name, G4int depth=0);
+    virtual ~TETPSKerma();
+
+  protected:
+    virtual G4bool ProcessHits(G4Step*, G4TouchableHistory*);
+
+  public:
+    virtual void Initialize(G4HCofThisEvent*);
+    virtual void EndOfEvent(G4HCofThisEvent*);
+    virtual void clear();
+    virtual void DrawAll();
+    virtual void PrintAll();
+
+  private:
+    G4int HCID;
+    G4THitsMap<G4double>* EvtMap;
+};
+
+#endif
+
+
+||||||||||| TETRun.hh |||||||||||
+
+#ifndef TETRun_h
+#define TETRun_h 1
+
+#include "G4Run.hh"
+#include "G4Event.hh"
+#include "G4THitsMap.hh"
+#include "G4SDManager.hh"
+
+typedef std::map<G4int, std::pair<G4double, G4double>> EDEPMAP;
+
+class TETRun : public G4Run 
+{
+public:
+ explicit TETRun();
+ virtual ~TETRun();
+
+ virtual void RecordEvent(const G4Event*);
+ virtual void Merge(const G4Run*);
+
+ EDEPMAP* GetEdepMap() {return &fEdepMap;};
+
+private:
+ EDEPMAP fEdepMap;
+ G4int fCollID_phantom;
+ G4int fCollID_air;
+};
+#endif
+
+
+||||||||||| TETRunAction.hh |||||||||||
+
+#ifndef TETRunAction_h
+#define TETRunAction_h 1
+
+#include <ostream>
+#include <fstream>
+#include <map>
+
+#include "G4RunManager.hh"
+#include "G4UnitsTable.hh"
+#include "G4UserRunAction.hh"
+#include "G4SystemOfUnits.hh"
+
+#include "TETRun.hh"
+#include "TETModelImport.hh"
+#include "TETDetectorConstruction.hh" 
+
+class TETRunAction : public G4UserRunAction
+{
+public:
+ explicit TETRunAction(const TETDetectorConstruction* det, G4String output);
+ virtual ~TETRunAction() = default;
+
+public:
+ virtual G4Run* GenerateRun() override;
+ virtual void BeginOfRunAction(const G4Run*) override;
+ virtual void EndOfRunAction(const G4Run*) override;
+
+ void PrintResult(std::ostream &out);
+ void PrintAirKermaResult(std::ostream &out);
+  
+private:
+ const TETDetectorConstruction* fDetector; 
+ TETModelImport* fTetData;
+ TETRun* fRun;
+ G4int           fNumOfEvent;
+ G4int           fRunID;
+ G4String        fOutputFile;
+};
+#endif
+
+||||||||||| TETSteppingAction.hh |||||||||||
+
+#ifndef TETSteppingAction_h
+#define TETSteppingAction_h 1
+
+#include "G4UserSteppingAction.hh"
+#include "globals.hh"
+#include "G4ThreeVector.hh"
+#include "G4Step.hh"
+#include "G4RunManager.hh"
+#include "G4UnitsTable.hh"
+
+class G4LogicalVolume;
+
+class TETSteppingAction : public G4UserSteppingAction
+{
+ public:
+    explicit TETSteppingAction();
+    virtual ~TETSteppingAction() = default;
+
+    virtual void UserSteppingAction(const G4Step*) override;
+
+ private:
+    G4double fKCarTolerance;
+    G4int    fStepCounter;
+    G4bool   fCheckFlag;
+};
+
+#endif 
+
+

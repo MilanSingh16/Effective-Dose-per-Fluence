@@ -1,22 +1,22 @@
 # Template for efficient "free-in-air" kerma calculation.
-# [cite_start]Energy and particle count are set by the run.py script. [cite: 566]
-[cite_start]/gps/particle gamma [cite: 567]
-[cite_start]/gps/energy 60 keV [cite: 567]
+# Energy and particle count are set by the run.py script.
+
+/gps/particle gamma
+/gps/energy 60 keV
 
 # Source position: A plane 1m away from the origin
-[cite_start]/gps/pos/type Plane [cite: 567]
-[cite_start]/gps/pos/shape Square [cite: 567]
-[cite_start]/gps/pos/centre 0 100. 0 cm [cite: 567]
+/gps/pos/type Plane
+/gps/pos/shape Square
+/gps/pos/centre 0 100. 0 cm
 
-# === MODIFICATION START ===
-# Source size: Standardized 10cm x 10cm field
-/gps/pos/halfx 5. cm
-/gps/pos/halfz 5. cm
-# === MODIFICATION END ===
+# Source size: A NARROW field to match the 1cm x 1cm scoring volume
+/gps/pos/halfx 0.5 cm
+/gps/pos/halfz 0.5 cm
 
 # Source direction: A parallel beam aimed at the origin
-[cite_start]/gps/ang/type planar [cite: 567]
-[cite_start]/gps/direction 0 -1 0 [cite: 567]
+/gps/ang/type planar
+/gps/direction 0 -1 0
 
 # Number of events to simulate (this is a placeholder)
-[cite_start]/run/beamOn 1000 [cite: 567]
+/run/beamOn 1000
+
