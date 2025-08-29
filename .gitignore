@@ -1,0 +1,26 @@
+# Build directory
+build/
+build-*/
+*-build/
+
+# Compiled object files and libraries
+*.o
+*.so
+*.a
+*.dll
+
+# Executable file (change 'exampleB1' to your actual executable name)
+ICRP145_HumanPhantoms
+
+# Output data files from simulations
+*.root
+*.csv
+*.out
+*.dat
+*.log
+
+# Cmake files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile

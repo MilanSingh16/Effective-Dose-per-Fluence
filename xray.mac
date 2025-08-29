@@ -1,0 +1,22 @@
+# Template for phantom irradiation.
+# [cite_start]Energy and particle count are set by the run.py script. [cite: 568]
+[cite_start]/gps/particle gamma [cite: 569]
+[cite_start]/gps/energy 60 keV [cite: 569]
+
+# Source position: A plane 1m away from the origin
+[cite_start]/gps/pos/type Plane [cite: 569]
+[cite_start]/gps/pos/shape Square [cite: 569]
+[cite_start]/gps/pos/centre 0 100. 0 cm [cite: 569]
+
+# === MODIFICATION START ===
+# Source size: Standardized 10cm x 10cm field to match air kerma calc
+/gps/pos/halfx 5. cm
+/gps/pos/halfz 5. cm
+# === MODIFICATION END ===
+
+# Source direction: A parallel beam aimed at the phantom
+[cite_start]/gps/ang/type planar [cite: 569]
+[cite_start]/gps/direction 0 -1 0 [cite: 569]
+
+# Number of events to simulate (this is a placeholder)
+[cite_start]/run/beamOn 1000 [cite: 569]
