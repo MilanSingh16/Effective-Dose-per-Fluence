@@ -10,7 +10,9 @@
 // ========================================================================
 // MODIFICATION: Include header for the G4EmStandardPhysics_option4 list
 // ========================================================================
-#include "G4EmStandardPhysics_option4.hh"
+// #include "G4EmStandardPhysics_option4.hh"
+
+#include "G4EmLivermorePhysics.hh"
 
 TETPhysicsList::TETPhysicsList() : G4VModularPhysicsList() {
   SetVerboseLevel(1);
@@ -25,14 +27,15 @@ TETPhysicsList::TETPhysicsList() : G4VModularPhysicsList() {
   // ========================================================================
   // MODIFICATION: Register the most recommended EM Physics list for dosimetry
   // ========================================================================
-  RegisterPhysics(new G4EmStandardPhysics_option4());
+  // RegisterPhysics(new G4EmStandardPhysics_option4());
+  RegisterPhysics(new G4EmLivermorePhysics());
 
 }
 
 TETPhysicsList::~TETPhysicsList() {}
 
 void TETPhysicsList::SetCuts() {
-  G4double defaultCutValue = 0.01 * mm;
+  G4double defaultCutValue = 1.0 * mm;
   SetCutValue(defaultCutValue, "gamma");
   SetCutValue(defaultCutValue, "e-");
   SetCutValue(defaultCutValue, "e+");

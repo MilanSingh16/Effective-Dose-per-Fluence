@@ -164,14 +164,21 @@ def main():
     project_root = os.path.dirname(os.path.abspath(__file__))
     build_path = os.path.join(project_root, BUILD_DIR)
     executable_path = os.path.join(build_path, G4_EXECUTABLE)
-    analysis_script_path = os.path.join(build_path, ANALYSIS_SCRIPT)
+    
+    # ===================================================================
+    # === MODIFICATION START: Path changed from build_path to project_root ===
+    # ===================================================================
+    analysis_script_path = os.path.join(project_root, ANALYSIS_SCRIPT)
+    # ===================================================================
+    # === MODIFICATION END ===
+    # ===================================================================
     
     # --- Pre-flight checks ---
     if not os.path.exists(executable_path):
         print(f"[ERROR] Executable '{G4_EXECUTABLE}' not found in '{build_path}'. Please build the project.", file=sys.stderr)
         sys.exit(1)
     if not os.path.exists(analysis_script_path):
-         print(f"[WARNING] Analysis script '{ANALYSIS_SCRIPT}' not found. The simulation will run, but analysis will fail.", file=sys.stderr)
+         print(f"[WARNING] Analysis script '{ANALYSIS_SCRIPT}' not found in '{project_root}'. The simulation will run, but analysis will fail.", file=sys.stderr)
 
 
     # Create the main log directory
