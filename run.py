@@ -13,9 +13,9 @@ BUILD_DIR = "build"
 LOG_DIR = "run_logs"
 
 # Define the list of energies to simulate
-ENERGIES_TO_SIMULATE = ["60 keV", "200 keV", "500 keV", "1 MeV", "10 MeV"]
-# Define the number of particles to simulate for each run.
-PARTICLES_PER_RUN = 10000000
+ENERGIES_TO_SIMULATE = ["1 MeV"]
+# Define the number of particles to simulate for the phantom run.
+PARTICLES_PHANTOM = 10000000
 
 
 # ========================================================================
@@ -37,15 +37,20 @@ def run_command(command, cwd=None, log_file_path=None):
         macro_flag_index = command.index("-m")
         macro_path = command[macro_flag_index + 1]
         
-        # The script always runs from the build directory, so construct the full path
-        full_macro_path = os.path.join(cwd, macro_path) if cwd else macro_path
+        # Check if the path is absolute or relative to cwd
+        if os.path.isabs(macro_path):
+            full_macro_path = macro_path
+        else:
+            full_macro_path = os.path.join(cwd, macro_path) if cwd else macro_path
 
         if os.path.exists(full_macro_path):
             with open(full_macro_path, 'r') as mf:
                 macro_content = mf.read()
     except (ValueError, IndexError):
-        # This will be triggered if '-m' is not in the command. It's not an error.
+        # This will be triggered if '-m' is not in the command (e.g., analysis script).
         pass
+    except FileNotFoundError:
+         print(f"    [Log Warning] Could not find macro file {macro_path} to log.")
     # --- End of new logic ---
     
     start_time = time.time()
@@ -89,10 +94,10 @@ def run_command(command, cwd=None, log_file_path=None):
                     log_file.write(result.stderr)
         
         print(f">>> Command finished successfully in {end_time - start_time:.2f} seconds.")
+        return True # Return success
 
     except FileNotFoundError:
         print(f"\n[ERROR] Command not found: '{command[0]}'. Is it in your PATH or the correct directory?", file=sys.stderr)
-        sys.exit(1)
     except subprocess.CalledProcessError as e:
         print(f"\n[ERROR] Command failed with exit code {e.returncode}.", file=sys.stderr)
         print(f"--- Command: {' '.join(e.cmd)}", file=sys.stderr)
@@ -101,7 +106,7 @@ def run_command(command, cwd=None, log_file_path=None):
         print("\n--- STDERR ---", file=sys.stderr)
         print(e.stderr, file=sys.stderr)
         
-        # The error logging part remains the same
+        # The error logging part
         if log_file_path:
             with open(log_file_path, 'w') as log_file:
                 log_file.write("="*80 + "\n")
@@ -116,7 +121,7 @@ def run_command(command, cwd=None, log_file_path=None):
                 log_file.write(e.stderr)
             print(f"    Error details saved to: {log_file_path}")
 
-        sys.exit(1)
+    return False # Return failure
 # ========================================================================
 
 
@@ -125,8 +130,12 @@ def create_temp_macro(template_path, temp_path, energy_str, num_particles):
     Reads a template macro, replaces the energy and particle count, 
     and writes a new temp macro.
     """
-    with open(template_path, 'r') as f_in:
-        content = f_in.read()
+    try:
+        with open(template_path, 'r') as f_in:
+            content = f_in.read()
+    except FileNotFoundError:
+        print(f"[FATAL] Template macro file not found at: {template_path}", file=sys.stderr)
+        sys.exit(1)
     
     # Replace the energy line
     content = re.sub(
@@ -150,7 +159,7 @@ def create_temp_macro(template_path, temp_path, energy_str, num_particles):
 
 def main():
     """
-    Runs the full Geant4 simulation and analysis pipeline for multiple energies.
+    Runs the Geant4 phantom simulation and analysis pipeline for multiple energies.
     """
     project_root = os.path.dirname(os.path.abspath(__file__))
     build_path = os.path.join(project_root, BUILD_DIR)
@@ -175,9 +184,9 @@ def main():
     os.makedirs(run_log_dir, exist_ok=True)
 
     print("="*60)
-    print("--- Starting Full Multi-Energy Simulation Pipeline ---")
+    print("--- Starting Phantom Simulation Pipeline ---")
     print(f"--- Log files will be saved in: {run_log_dir} ---")
-    print(f"--- Particles per run: {PARTICLES_PER_RUN} ---")
+    print(f"--- Particles per run: {PARTICLES_PHANTOM} ---")
     print("="*60)
 
     # Main loop to iterate over each energy
@@ -187,47 +196,53 @@ def main():
         energy_log_dir = os.path.join(run_log_dir, energy_fn)
         os.makedirs(energy_log_dir, exist_ok=True)
 
-        # --- Generate temporary macro files ---
-        air_kerma_template = os.path.join(project_root, "air_kerma.mac")
+        # --- Generate temporary macro file for phantom ---
         xray_template = os.path.join(project_root, "xray.mac")
-        temp_air_kerma_mac = os.path.join(build_path, f"tmp_air_kerma_{energy_fn}.mac")
-        temp_xray_mac = os.path.join(build_path, f"tmp_xray_{energy_fn}.mac")
         
-        create_temp_macro(air_kerma_template, temp_air_kerma_mac, energy, PARTICLES_PER_RUN)
-        create_temp_macro(xray_template, temp_xray_mac, energy, PARTICLES_PER_RUN)
+        # NOTE: We pass the *filename* to the analysis script, so we define it first
+        temp_xray_mac_filename = f"tmp_xray_{energy_fn}.mac"
+        temp_xray_mac_path = os.path.join(build_path, temp_xray_mac_filename)
+        
+        create_temp_macro(xray_template, temp_xray_mac_path, energy, PARTICLES_PHANTOM)
 
         # --- Define filenames and log paths ---
-        air_kerma_out = f"air_kerma_{energy_fn}.out"
-        xray_out = f"xray_{energy_fn}.out"
-        log1_path = os.path.join(energy_log_dir, "1_air_kerma_run.log")
-        log2_path = os.path.join(energy_log_dir, "2_phantom_run.log")
-        log3_path = os.path.join(energy_log_dir, "3_analysis_run.log")
+        xray_out_filename = f"xray_{energy_fn}.out"
+        xray_out_path = os.path.join(build_path, xray_out_filename)
+        
+        log1_path = os.path.join(energy_log_dir, "1_phantom_run.log")
+        log2_path = os.path.join(energy_log_dir, "2_analysis_run.log")
 
         # --- Define and execute commands ---
-        cmd1 = [executable_path, "-m", temp_air_kerma_mac, "-o", air_kerma_out, "--air-kerma"]
-        cmd2 = [executable_path, "-m", temp_xray_mac, "-o", xray_out]
         
-        run_command(cmd1, cwd=build_path, log_file_path=log1_path)
+        # 1. Run the Phantom Simulation
+        cmd_phantom = [executable_path, "-m", temp_xray_mac_path, "-o", xray_out_filename]
         
-        air_kerma_file_path = os.path.join(build_path, air_kerma_out)
-        if not os.path.exists(air_kerma_file_path):
-            print(f"[FATAL] Geant4 air kerma run did not create output file: {air_kerma_file_path}. Stopping.", file=sys.stderr)
-            sys.exit(1)
+        if not run_command(cmd_phantom, cwd=build_path, log_file_path=log1_path) or not os.path.exists(xray_out_path):
+             print(f"[FATAL] Geant4 phantom run did not create output file: {xray_out_path}. Stopping.", file=sys.stderr)
+             sys.exit(1)
 
-        run_command(cmd2, cwd=build_path, log_file_path=log2_path)
-        
+        # 2. Run the Analysis Script
         if os.path.exists(analysis_script_path):
-            cmd3 = [sys.executable, analysis_script_path, xray_out, air_kerma_out]
-            run_command(cmd3, cwd=build_path, log_file_path=log3_path)
+            # The analysis script needs: <phantom_out> <phantom_mac> <energy_MeV>
+            energy_val_str = energy.split()[0]
+            cmd_analysis = [
+                sys.executable, 
+                analysis_script_path, 
+                xray_out_filename,        # Arg 1: Phantom output file
+                temp_xray_mac_filename,   # Arg 2: Phantom macro file
+                energy_val_str            # Arg 3: Energy value
+            ]
+            
+            if not run_command(cmd_analysis, cwd=build_path, log_file_path=log2_path):
+                print(f"[FATAL] Analysis script failed for {energy}. Stopping pipeline.", file=sys.stderr)
+                sys.exit(1)
         else:
             print(f"[INFO] Skipping analysis step because '{ANALYSIS_SCRIPT}' was not found.")
 
         # --- Clean up temporary files ---
-        os.remove(temp_air_kerma_mac)
-        os.remove(temp_xray_mac)
+        os.remove(temp_xray_mac_path)
 
-    print("\n\n--- Multi-Energy Pipeline finished successfully! ---")
+    print("\n\n--- Phantom Simulation Pipeline finished successfully! ---")
 
 if __name__ == "__main__":
     main()
-

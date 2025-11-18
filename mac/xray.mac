@@ -1,17 +1,30 @@
-# This macro now only contains the source and run commands.
-# Initialization is handled by the main C++ program.
-
-# Define the source
+# Template for phantom irradiation.
+# Energy and particle count are set by the run.py script.
 /gps/particle gamma
-/gps/energy 1 MeV
+/gps/energy 60 keV
+
+# Source position: A plane 1m away from the origin
 /gps/pos/type Plane
 /gps/pos/shape Square
 /gps/pos/centre 0 100. 0 cm
-/gps/pos/halfx 30. cm
-/gps/pos/halfz 90. cm
+
+# ===================================================================
+# === MODIFICATION START: Beam area matched to phantom dimensions ===
+# ===================================================================
+#
+# Phantom X-dimension: 557.708 mm (55.77 cm)
+# Phantom Z-dimension: 1760.047 mm (176.00 cm)
+#
+/gps/pos/halfx 27.9 cm
+/gps/pos/halfz 88.1 cm
+#
+# ===================================================================
+# === MODIFICATION END ===
+# ===================================================================
+
+# Source direction: A parallel beam aimed at the phantom
 /gps/ang/type planar
 /gps/direction 0 -1 0
 
-# Run the simulation
-/run/beamOn 10000000
-
+# Number of events to simulate (this is a placeholder)
+/run/beamOn 1000

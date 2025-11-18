@@ -1,183 +1,269 @@
-import re
+#!/usr/bin/env python3
 import sys
+import re
 import math
-import argparse
+import os
 
-# ICRP 103 tissue weighting factors (wT) and organ/tissue IDs
-ICRP_103_TISSUES = {
-    'Stomach':       {'wT': 0.12, 'ids': [7200, 7201, 7202, 7203, 7300]},
-    'Colon':         {'wT': 0.12, 'ids': [7600, 7601, 7602, 7700, 7800, 7801, 7802, 7900, 8000, 8001, 8002, 8100, 8200, 8201, 8202, 8300, 8400, 8401, 8402, 8500, 8600]},
-    'Lung':          {'wT': 0.12, 'ids': [9700, 9900]},
-    'Bone Marrow':   {'wT': 0.12, 'ids': [1400, 1500, 1700, 1800, 2000, 2100, 2300, 2500, 2700, 2900, 3000, 3200, 3300, 3500, 3600, 3800, 4000, 4200, 4400, 4600, 4800, 5000, 5200, 5400, 5600]},
-    'Breast':        {'wT': 0.12, 'ids': [6200, 6300, 6400, 6500]},
-    'Gonads':        {'wT': 0.08, 'ids': [12900, 13000]},
-    'Bladder':       {'wT': 0.04, 'ids': [13700, 13701, 13800]},
-    'Oesophagus':    {'wT': 0.04, 'ids': [11000, 11001, 11002, 11003]},
-    'Liver':         {'wT': 0.04, 'ids': [9500]},
-    'Thyroid':       {'wT': 0.04, 'ids': [13200]},
-    'Skin':          {'wT': 0.01, 'ids': [12200, 12201, 12300, 12301, 12400, 12401, 12500, 12501]},
-    'Bone Surface':  {'wT': 0.01, 'ids': [1300, 1600, 1900, 2200, 2400, 2600, 2800, 3100, 3400, 3700, 3900, 4100, 4300, 4500, 4700, 4900, 5100, 5300, 5500]},
-    'Brain':         {'wT': 0.01, 'ids': [6100]},
-    'Salivary Glands': {'wT': 0.01, 'ids': [12000, 12100]},
-    'Remainder': {
-        'wT': 0.12,
-        'ids': [
-            100, 200, 300, 301, 302, 303, 400, 401, 402, 403, 404, 405, 700, 800, 801, 802, 803, 804, 805, 806, 807, 808, 
-            7000, 7100, 8700, 8800, 8900, 9000, 9100, 9200, 9300, 9400, 10000, 10100, 10200, 10300, 10400, 10500, 
-            10600, 10700, 10800, 10900, 500, 501, 600, 11300, 11500, 7400, 7401, 7402, 7403, 7500, 7501, 12700, 13100
-        ]
-    }
+# --- ICRP 103 Tissue Weighting Factors (wT) ---
+WT_FACTORS = {
+    "Stomach": 0.12, "Colon": 0.12, "Lung": 0.12, "Bone Marrow": 0.12,
+    "Breast": 0.12, "Gonads": 0.08, "Bladder": 0.04, "Oesophagus": 0.04,
+    "Liver": 0.04, "Thyroid": 0.04, "Skin": 0.01, "Bone Surface": 0.01,
+    "Brain": 0.01, "Salivary Glands": 0.01, "Remainder": 0.12,
 }
 
-def get_tissue_name(organ_id):
-    """Finds the ICRP 103 tissue name for a given Geant4 organ ID."""
-    for tissue, data in ICRP_103_TISSUES.items():
-        if organ_id in data['ids']:
-            return tissue
-    return None
+# --- Organ Groupings ---
+# --- Organ Groupings (ICRP 145 IDs mapped to ICRP 103 Tissues) ---
+ORGAN_MAP = {
+    # --- wT = 0.12 ---
+    7203: "Stomach",
+    7602: "Colon", 7802: "Colon", 8002: "Colon", 8202: "Colon", 8402: "Colon",
+    9700: "Lung", 9900: "Lung",
+    1400: "Bone Marrow", 1700: "Bone Marrow", 2000: "Bone Marrow", 2300: "Bone Marrow",
+    2500: "Bone Marrow", 2700: "Bone Marrow", 2900: "Bone Marrow", 3200: "Bone Marrow",
+    3500: "Bone Marrow", 3800: "Bone Marrow", 4000: "Bone Marrow", 4200: "Bone Marrow",
+    4400: "Bone Marrow", 4600: "Bone Marrow", 4800: "Bone Marrow", 5000: "Bone Marrow",
+    5200: "Bone Marrow", 5400: "Bone Marrow", 5600: "Bone Marrow",
+    6300: "Breast", 6500: "Breast",
 
-def parse_geant4_output(file_path):
-    """A robust parser for Geant4 output files that handles both file types."""
-    try:
-        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-            lines = f.readlines()
-    except FileNotFoundError:
-        print(f"Error: File not found at '{file_path}'")
-        return None
+    # --- wT = 0.08 ---
+    12900: "Gonads", 13000: "Gonads", # Testes
 
-    content_str = "".join(lines)
-    events_pattern = re.search(r"Number of event processed\s*:\s*(\d+)", content_str, re.IGNORECASE)
-    num_events = int(events_pattern.group(1)) if events_pattern else 0
+    # --- wT = 0.04 ---
+    13701: "Bladder",
+    11002: "Oesophagus",
+    9500: "Liver",
+    13200: "Thyroid",
 
-    # =================================================================================
-    #          *** FIX: REGEX PATTERN CORRECTED TO MATCH GEANT4 OUTPUT ***
-    # =================================================================================
-    # The text now matches "Air Kerma per source particle:" exactly.
-    kerma_pattern = re.search(r"Air Kerma per source particle:\s*([\d\.eE\+\-]+)", content_str, re.IGNORECASE)
-    error_pattern = re.search(r"Relative Error:\s*([\d\.]+)", content_str, re.IGNORECASE)
+    # --- wT = 0.01 ---
+    12201: "Skin", 12301: "Skin", 12401: "Skin", 12501: "Skin",
+    1300: "Bone Surface", 1600: "Bone Surface", 1900: "Bone Surface", 2200: "Bone Surface",
+    2400: "Bone Surface", 2600: "Bone Surface", 2800: "Bone Surface", 3100: "Bone Surface",
+    3400: "Bone Surface", 3700: "Bone Surface", 3900: "Bone Surface", 4100: "Bone Surface",
+    4300: "Bone Surface", 4500: "Bone Surface", 4700: "Bone Surface", 4900: "Bone Surface",
+    5100: "Bone Surface", 5300: "Bone Surface", 5500: "Bone Surface",
+    6100: "Brain",
+    12000: "Salivary Glands", 12100: "Salivary Glands",
+
+    # --- wT = 0.12 (Remainder Tissues) ---
+    100: "Remainder", 200: "Remainder",           # Adrenals
+    303: "Remainder", 405: "Remainder",           # Extrathoracic (ET) region
+    7000: "Remainder",                            # Gall bladder wall
+    8700: "Remainder",                            # Heart wall
+    8900: "Remainder", 9000: "Remainder", 9100: "Remainder", # Kidney Left
+    9200: "Remainder", 9300: "Remainder", 9400: "Remainder", # Kidney Right
+    10300: "Remainder",                           # Lymphatic nodes
+    10600: "Remainder", 10700: "Remainder", 10800: "Remainder", 10900: "Remainder", # Muscle
+    11300: "Remainder",                           # Pancreas
+    11500: "Remainder",                           # Prostate
+    7403: "Remainder",                            # Small intestine wall
+    12700: "Remainder",                           # Spleen
+    13100: "Remainder"                            # Thymus
+}
+
+def parse_header(file_content):
+    match = re.search(r"Number of event processed : (\d+)", file_content)
+    if not match: raise ValueError("Could not find number of events in file header.")
+    return int(match.group(1))
+
+def parse_phantom_data(file_content):
+    organ_data = {}
+    data_section = re.search(r"organ ID\|.*?Relative Error\n(.*)", file_content, re.DOTALL)
+    if not data_section: raise ValueError("Could not find organ data table in phantom output.")
+    for line in data_section.group(1).strip().split('\n'):
+        if "====" in line: continue
+        try:
+            parts = line.split('|'); organ_id = int(parts[0].strip()); values = parts[1].split()
+            organ_data[organ_id] = {'mass': float(values[0]), 'dose': float(values[1]), 'err': float(values[2])}
+        except (ValueError, IndexError): continue
+    return organ_data
+
+# =============================================================================
+# === MODIFICATION START: New function to store theoretical K_air/Phi values ===
+# =============================================================================
+def get_theoretical_kerma_per_fluence(energy_mev):
+    """
+    Looks up the theoretical Air Kerma per Fluence (K_air/Phi)
+    based on NIST mass energy-absorption coefficients.
     
-    if kerma_pattern and error_pattern:
-        kerma = float(kerma_pattern.group(1))
-        rel_error = float(error_pattern.group(1))
-        return {'type': 'kerma', 'data': (kerma, rel_error), 'events': num_events}
-
-    header_pattern = re.compile(r"organ ID\s*\|\s*Organ Mass", re.IGNORECASE)
-    header_index = -1
-    for i, line in enumerate(lines):
-        if header_pattern.search(line):
-            header_index = i
-            break
-            
-    if header_index == -1:
-        print(f"Error: Could not find results table header in '{file_path}'.")
-        return None
-
-    organ_data = []
-    row_pattern = re.compile(r"^\s*(\d+)\s*\|\s*([\d\.]+)\s+([\d\.eE\+\-]+)\s+([\d\.]+)")
-    for i in range(header_index + 1, len(lines)):
-        line = lines[i]
-        match = row_pattern.search(line)
-        if match:
-            organ_id, mass_g, dose_gy, rel_error = match.groups()
-            tissue_name = get_tissue_name(int(organ_id))
-            if tissue_name:
-                organ_data.append({
-                    'id': int(organ_id), 'mass_g': float(mass_g), 'dose_gy': float(dose_gy),
-                    'rel_error': float(rel_error), 'tissue': tissue_name
-                })
-        elif "====" in line:
-            break
+    Calculation:
+    (K_air/Phi) [Gy*cm^2] = E [MeV] * (1.6021766e-13 J/MeV) * (mu_en/rho [cm^2/g]) * (1000 g/kg)
     
-    if not organ_data:
-        print(f"Error: Found table header in '{file_path}' but could not parse any data rows.")
-        return None
-        
-    return {'type': 'phantom', 'data': organ_data, 'events': num_events}
+    NIST (mu_en/rho) for Air, Dry:
+    - 0.060 MeV: 0.03350 cm^2/g
+    - 1.000 MeV: 0.02789 cm^2/g
+    """
+    K_AIR_TABLE = {
+        # Energy (MeV) : K_air/Phi (Gy*cm^2)
+        0.060: 3.220E-13,  # (0.060 * 1.602e-13 * 0.03350 * 1000)
+        1.0:   4.468E-12   # (1.0 * 1.602e-13 * 0.02789 * 1000)
+        # Add more energies here as needed
+    }
+
+    if energy_mev not in K_AIR_TABLE:
+        raise ValueError(f"Error: No theoretical K_air/Phi value stored for {energy_mev} MeV. Please add it to the 'K_AIR_TABLE' dictionary.")
+    
+    return K_AIR_TABLE[energy_mev]
+# ===========================================================================
+# === MODIFICATION END ===
+# ===========================================================================
+
+
+def get_beam_area_from_macro(macro_file_path):
+    """Extracts the beam area in cm^2 from a Geant4 macro file."""
+    if not os.path.exists(macro_file_path):
+        raise FileNotFoundError(f"Macro file for area calculation not found: {macro_file_path}")
+    with open(macro_file_path, 'r') as f: content = f.read()
+    
+    halfx = re.search(r"/gps/pos/halfx\s+([\d.]+)\s+cm", content)
+    halfz = re.search(r"/gps/pos/halfz\s+([\d.]+)\s+cm", content)
+    
+    if not halfx or not halfz: raise ValueError(f"Could not determine beam area from {macro_file_path}")
+    
+    # Area = (2 * halfx) * (2 * halfz)
+    return (2 * float(halfx.group(1))) * (2 * float(halfz.group(1)))
 
 def calculate_effective_dose(organ_data):
-    """Calculates effective dose and its uncertainty from organ dose data."""
-    tissue_doses = {t: {'mass': 0, 'dose_x_mass': 0, 'var_dose_x_mass_sq': 0} for t in ICRP_103_TISSUES}
-
-    for organ in organ_data:
-        t_name = organ['tissue']
-        mass_kg = organ['mass_g'] / 1000.0
-        abs_error_gy = organ['rel_error'] * organ['dose_gy']
-        var_dose_gy_sq = abs_error_gy**2
-        
-        tissue_doses[t_name]['mass'] += mass_kg
-        tissue_doses[t_name]['dose_x_mass'] += organ['dose_gy'] * mass_kg
-        tissue_doses[t_name]['var_dose_x_mass_sq'] += var_dose_gy_sq * (mass_kg**2)
-
-    effective_dose_sv = 0.0
-    variance_eff_dose_sv2 = 0.0
+    """Calculates the total effective dose and provides a detailed breakdown."""
+    tissue_doses = {t: {'dose': 0.0, 'mass': 0.0, 'err_sq_sum': 0.0} for t in WT_FACTORS}
+    for org_id, data in organ_data.items():
+        t_name = ORGAN_MAP.get(org_id)
+        if t_name:
+            tissue_doses[t_name]['dose'] += data['dose'] * data['mass']
+            tissue_doses[t_name]['mass'] += data['mass']
+            tissue_doses[t_name]['err_sq_sum'] += (data['dose'] * data['err'] * data['mass'])**2
+    
+    avg_tissue_doses = {}
+    for t, d in tissue_doses.items():
+        if d['mass'] > 0:
+            avg_dose = d['dose'] / d['mass']
+            abs_err = math.sqrt(d['err_sq_sum']) / d['mass']
+            rel_err = abs_err / avg_dose if avg_dose > 0 else 1.0
+            avg_tissue_doses[t] = {'dose': avg_dose, 'err': rel_err}
+        else:
+            avg_tissue_doses[t] = {'dose': 0.0, 'err': 1.0}
+    
+    e_dose = sum(d['dose'] * WT_FACTORS.get(t, 0) for t, d in avg_tissue_doses.items())
+    e_dose_err_sq = sum((d['dose'] * WT_FACTORS.get(t, 0) * d['err'])**2 for t, d in avg_tissue_doses.items())
+    e_dose_abs_err = math.sqrt(e_dose_err_sq)
+    e_dose_rel_err = e_dose_abs_err / e_dose if e_dose > 0 else 1.0
     
     print("\n" + "="*80)
     print("--- Tissue Doses and Contributions to Effective Dose ---")
-    print(f"{'Tissue':<20} {'Avg Dose (mGy/src)':<22} {'wT':<10} {'E Contrib. (uSv/src)':<25}")
+    print(f"{'Tissue':<20} {'Avg Dose (Gy/src)':<22} {'wT':<10} {'E Contrib. (Sv/src)':<25}")
     print("-" * 80)
-
-    for tissue, data in tissue_doses.items():
-        total_mass = data['mass']
-        avg_dose_gy = data['dose_x_mass'] / total_mass if total_mass > 0 else 0
-        var_avg_dose_gy2 = data['var_dose_x_mass_sq'] / (total_mass**2) if total_mass > 0 else 0
-        
-        wT = ICRP_103_TISSUES[tissue]['wT']
-        wR = 1.0 # Radiation weighting factor for photons
-        
-        contribution_sv = avg_dose_gy * wT * wR
-        effective_dose_sv += contribution_sv
-        variance_eff_dose_sv2 += (wT**2) * (wR**2) * var_avg_dose_gy2
-        
-        print(f"{tissue:<20} {avg_dose_gy*1000:<22.4e} {wT:<10.2f} {contribution_sv*1e6:<25.4e}")
-
-    abs_error_eff_dose_sv = math.sqrt(variance_eff_dose_sv2)
-    rel_error_eff_dose = abs_error_eff_dose_sv / effective_dose_sv if effective_dose_sv > 0 else 0
-    
+    for tissue, data in sorted(avg_tissue_doses.items(), key=lambda item: WT_FACTORS.get(item[0], 0), reverse=True):
+         wT = WT_FACTORS.get(tissue, 0)
+         contribution = data['dose'] * wT
+         print(f"{tissue:<20} {data['dose']:<22.4e} {wT:<10.2f} {contribution:<25.4e}")
     print("-" * 80)
-    print(f"{'TOTAL EFFECTIVE DOSE':<25} {effective_dose_sv*1e6:>17.4e} uSv/source")
-    print(f"{'ABSOLUTE UNCERTAINTY':<25} {abs_error_eff_dose_sv*1e6:>17.4e} uSv/source")
-    print(f"{'RELATIVE UNCERTAINTY':<25} {rel_error_eff_dose*100:>17.2f} %")
-    print("="*80 + "\n")
+    print(f"TOTAL EFFECTIVE DOSE (E/Np)      {e_dose:.4e} Sv/source")
+    print(f"ABSOLUTE UNCERTAINTY             {e_dose_abs_err:.4e} Sv/source")
+    print(f"RELATIVE UNCERTAINTY                   {e_dose_rel_err:.2%}")
+    print("=" * 80)
     
-    return effective_dose_sv, rel_error_eff_dose
+    return e_dose, e_dose_rel_err
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate effective dose and conversion coefficients from Geant4 output.")
-    parser.add_argument('phantom_file', help="Path to the output file from the phantom simulation.")
-    parser.add_argument('kerma_file', help="Path to the output file from the air kerma simulation.")
-    args = parser.parse_args()
-
-    # Process phantom simulation output
-    print(f"Analyzing phantom file: {args.phantom_file}")
-    phantom_result = parse_geant4_output(args.phantom_file)
-    if not phantom_result or phantom_result['type'] != 'phantom':
+    # =========================================================================
+    # === MODIFICATION START: Updated argument checking and parsing ===
+    # =========================================================================
+    if len(sys.argv) != 4:
+        print(f"Usage: python {sys.argv[0]} <phantom_out> <phantom_mac> <energy_MeV>")
+        print(f"Example: python {sys.argv[0]} xray_1MeV.out xray.mac 1.0")
         sys.exit(1)
     
-    print(f"  - Found results for {phantom_result['events']} events.")
-    effective_dose, rel_err_eff_dose = calculate_effective_dose(phantom_result['data'])
-
-    # Process air kerma simulation output
-    print(f"Analyzing air kerma file: {args.kerma_file}")
-    kerma_result = parse_geant4_output(args.kerma_file)
-    if not kerma_result or kerma_result['type'] != 'kerma':
-        sys.exit(1)
+    phantom_file, phantom_macro, energy_str = sys.argv[1:4]
     
-    print(f"  - Found results for {kerma_result['events']} events.")
-    air_kerma, rel_err_kerma = kerma_result['data']
-    print(f"  - Air Kerma: {air_kerma:.4e} Gy/source")
-    print(f"  - Relative Error: {rel_err_kerma*100:.2f} %")
+    try:
+        energy_mev = float(energy_str)
+    except ValueError:
+        print(f"Error: Energy must be a number (e.g., 1.0), but got '{energy_str}'")
+        sys.exit(1)
+    # =========================================================================
+    # === MODIFICATION END ===
+    # =========================================================================
 
-    if air_kerma > 0:
-        conv_coeff = effective_dose / air_kerma
-        rel_err_conv_coeff = math.sqrt(rel_err_eff_dose**2 + rel_err_kerma**2)
-        abs_err_conv_coeff = conv_coeff * rel_err_conv_coeff
+    try:
+        print(f"Analyzing phantom file: {phantom_file}")
+        with open(phantom_file, 'r') as f:
+            phantom_content = f.read()
         
-        print("\n" + "="*80)
-        print("--- Final Conversion Coefficient ---")
-        print(f"Effective Dose per Air Kerma (E/K): {conv_coeff:.4f} Sv/Gy")
-        print(f"Propagated Absolute Uncertainty:    {abs_err_conv_coeff:.4f} Sv/Gy")
-        print(f"Propagated Relative Uncertainty:    {rel_err_conv_coeff*100:.2f} %")
-        print("="*80 + "\n")
+        num_events_phantom = parse_header(phantom_content)
+        organ_data = parse_phantom_data(phantom_content)
+        print(f"  - Found results for {num_events_phantom} events.")
+        
+        # This is E/Np (Effective Dose per Source Particle)
+        effective_dose, e_dose_rel_err = calculate_effective_dose(organ_data)
+
+        # =====================================================================
+        # === MODIFICATION START: Use theoretical value for K_air/Phi ===
+        # =====================================================================
+        print(f"\nLooking up theoretical value for {energy_mev} MeV photons.")
+        
+        # This is K_air/Phi (Air Kerma per Fluence)
+        kerma_per_fluence = get_theoretical_kerma_per_fluence(energy_mev)
+        # Theoretical value has no *simulation* uncertainty
+        kerma_rel_err = 0.0 
+        
+        print(f"  - Theoretical K_air/Phi: {kerma_per_fluence:.4e} Gy*cm^2")
+        # =====================================================================
+        # === MODIFICATION END ===
+        # =====================================================================
+
+    except (FileNotFoundError, ValueError) as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+
+    # =========================================================================
+    # === MODIFICATION START: Remove kerma_mac parsing, update report ===
+    # =========================================================================
+    
+    phantom_area_cm2 = get_beam_area_from_macro(phantom_macro)
+    
+    # This is E/Phi (Effective Dose per Fluence)
+    e_dose_per_fluence = (effective_dose * phantom_area_cm2)
+
+    if kerma_per_fluence == 0:
+        print("\n[ERROR] Air kerma per fluence is zero."); sys.exit(1)
+    
+    # This is (E/Phi) / (K_air/Phi) = E/K_air
+    conversion_coeff = e_dose_per_fluence / kerma_per_fluence
+    # Since kerma_rel_err is 0, total_rel_err is just e_dose_rel_err
+    total_rel_err = math.sqrt(e_dose_rel_err**2 + kerma_rel_err**2)
+
+    print("\n" + "="*80 + "\n--- Calculation Transparency Report ---")
+    print("--- Phantom Simulation Details (Numerator) ---")
+    print(f"  - Input File:                  {phantom_file}")
+    print(f"  - Macro File:                  {phantom_macro}")
+    print(f"  - Total Events Simulated:      {num_events_phantom}")
+    print(f"  - Beam Area (cm^2):            {phantom_area_cm2:.2f}")
+    print(f"  - Effective Dose per Particle: {effective_dose:.4e} Sv/source")
+    print(f"  - Simulation Uncertainty (E):  {e_dose_rel_err:.2%}")
+
+    print("\n--- Theoretical Air Kerma Details (Denominator) ---")
+    print(f"  - Photon Energy:               {energy_mev} MeV")
+    print(f"  - Theoretical K_air per Fluence: {kerma_per_fluence:.4e} Gy*cm^2")
+    print("    (Source: NIST mass energy-absorption coefficient)")
+
+    print("\n--- Conversion Coefficient Calculation ---")
+    print("  1. Effective Dose per Fluence (E/Phi)")
+    print(f"     = (E per Particle) * (Beam Area)")
+    print(f"     = {effective_dose:.4e} Sv/source * {phantom_area_cm2:.2f} cm^2")
+    print(f"     = {e_dose_per_fluence:.4e} Sv*cm^2")
+    
+    print("\n  2. Conversion Coefficient (E/K_air)")
+    print(f"     = (E/Phi) / (K_air/Phi)")
+    print(f"     = {e_dose_per_fluence:.4e} Sv*cm^2 / {kerma_per_fluence:.4e} Gy*cm^2")
+    print(f"     = {conversion_coeff:.4f} Sv/Gy")
+    
+    print("\n" + "="*80 + "\n--- Final Conversion Coefficient ---")
+    print(f"Effective Dose per Air Kerma (E/K): {conversion_coeff:.4f} Sv/Gy")
+    print(f"Propagated Relative Uncertainty:    {total_rel_err:.2%} (from phantom sim)")
+    print("="*80)
+    # =========================================================================
+    # === MODIFICATION END ===
+    # =========================================================================
 
 if __name__ == "__main__":
     main()

@@ -20,5 +20,5 @@ void TETActionInitialization::Build() const
  // Pass the fDetector pointer to the RunAction
  SetUserAction(new TETPrimaryGeneratorAction());
  SetUserAction(new TETRunAction(fDetector, fOutput));
- SetUserAction(new TETSteppingAction());
+ // SetUserAction(new TETSteppingAction());
 }  
