@@ -13,23 +13,52 @@ WT_FACTORS = {
 }
 
 # --- Organ Groupings ---
+# --- Organ Groupings (ICRP 145 IDs mapped to ICRP 103 Tissues) ---
 ORGAN_MAP = {
-    7203: "Stomach", 7602: "Colon", 7802: "Colon", 8002: "Colon", 8202: "Colon", 8402: "Colon",
-    9700: "Lung", 9900: "Lung", 1400: "Bone Marrow", 1700: "Bone Marrow", 2000: "Bone Marrow",
-    2300: "Bone Marrow", 2500: "Bone Marrow", 2700: "Bone Marrow", 2900: "Bone Marrow",
-    3200: "Bone Marrow", 3500: "Bone Marrow", 3800: "Bone Marrow", 4000: "Bone Marrow",
-    4200: "Bone Marrow", 4400: "Bone Marrow", 4600: "Bone Marrow", 4800: "Bone Marrow",
-    5000: "Bone Marrow", 5200: "Bone Marrow", 5400: "Bone Marrow", 5600: "Bone Marrow",
-    6300: "Breast", 6500: "Breast", 12900: "Gonads", 13000: "Gonads", 13701: "Bladder",
-    11002: "Oesophagus", 9500: "Liver", 13200: "Thyroid", 12201: "Skin", 12301: "Skin",
-    12401: "Skin", 12501: "Skin", 1300: "Bone Surface", 1600: "Bone Surface", 1900: "Bone Surface",
-    2200: "Bone Surface", 2400: "Bone Surface", 2600: "Bone Surface", 2800: "Bone Surface",
-    3100: "Bone Surface", 3400: "Bone Surface", 3700: "Bone Surface", 3900: "Bone Surface",
-    4100: "Bone Surface", 4300: "Bone Surface", 4500: "Bone Surface", 4700: "Bone Surface",
-    4900: "Bone Surface", 5100: "Bone Surface", 5300: "Bone Surface", 5500: "Bone Surface",
-    6100: "Brain", 12000: "Salivary Glands", 12100: "Salivary Glands", 100: "Remainder",
-    200: "Remainder", 7000: "Remainder", 8700: "Remainder", 10300: "Remainder",
-    11300: "Remainder", 12700: "Remainder", 13100: "Remainder",
+    # --- wT = 0.12 ---
+    7203: "Stomach",
+    7602: "Colon", 7802: "Colon", 8002: "Colon", 8202: "Colon", 8402: "Colon",
+    9700: "Lung", 9900: "Lung",
+    1400: "Bone Marrow", 1700: "Bone Marrow", 2000: "Bone Marrow", 2300: "Bone Marrow",
+    2500: "Bone Marrow", 2700: "Bone Marrow", 2900: "Bone Marrow", 3200: "Bone Marrow",
+    3500: "Bone Marrow", 3800: "Bone Marrow", 4000: "Bone Marrow", 4200: "Bone Marrow",
+    4400: "Bone Marrow", 4600: "Bone Marrow", 4800: "Bone Marrow", 5000: "Bone Marrow",
+    5200: "Bone Marrow", 5400: "Bone Marrow", 5600: "Bone Marrow",
+    6300: "Breast", 6500: "Breast",
+
+    # --- wT = 0.08 ---
+    12900: "Gonads", 13000: "Gonads", # Testes
+
+    # --- wT = 0.04 ---
+    13701: "Bladder",
+    11002: "Oesophagus",
+    9500: "Liver",
+    13200: "Thyroid",
+
+    # --- wT = 0.01 ---
+    12201: "Skin", 12301: "Skin", 12401: "Skin", 12501: "Skin",
+    1300: "Bone Surface", 1600: "Bone Surface", 1900: "Bone Surface", 2200: "Bone Surface",
+    2400: "Bone Surface", 2600: "Bone Surface", 2800: "Bone Surface", 3100: "Bone Surface",
+    3400: "Bone Surface", 3700: "Bone Surface", 3900: "Bone Surface", 4100: "Bone Surface",
+    4300: "Bone Surface", 4500: "Bone Surface", 4700: "Bone Surface", 4900: "Bone Surface",
+    5100: "Bone Surface", 5300: "Bone Surface", 5500: "Bone Surface",
+    6100: "Brain",
+    12000: "Salivary Glands", 12100: "Salivary Glands",
+
+    # --- wT = 0.12 (Remainder Tissues) ---
+    100: "Remainder", 200: "Remainder",           # Adrenals
+    303: "Remainder", 405: "Remainder",           # Extrathoracic (ET) region
+    7000: "Remainder",                            # Gall bladder wall
+    8700: "Remainder",                            # Heart wall
+    8900: "Remainder", 9000: "Remainder", 9100: "Remainder", # Kidney Left
+    9200: "Remainder", 9300: "Remainder", 9400: "Remainder", # Kidney Right
+    10300: "Remainder",                           # Lymphatic nodes
+    10600: "Remainder", 10700: "Remainder", 10800: "Remainder", 10900: "Remainder", # Muscle
+    11300: "Remainder",                           # Pancreas
+    11500: "Remainder",                           # Prostate
+    7403: "Remainder",                            # Small intestine wall
+    12700: "Remainder",                           # Spleen
+    13100: "Remainder"                            # Thymus
 }
 
 def parse_header(file_content):
@@ -65,14 +94,15 @@ def get_theoretical_kerma_per_fluence(energy_mev):
     - 1.000 MeV: 0.02789 cm^2/g
     """
     K_AIR_TABLE = {
-        # Energy (MeV) : K_air/Phi (Gy*cm^2)
-        0.060: 3.220E-13,  # (0.060 * 1.602e-13 * 0.03350 * 1000)
-        1.0:   4.468E-12   # (1.0 * 1.602e-13 * 0.02789 * 1000)
-        # Add more energies here as needed
+        # Energy : K_air/Phi (Gy*cm^2)
+        0.1:   3.725E-13,  # 0.1 MeV
+        1.0:   4.468E-12,  # 1.0 MeV
+        10.0:  2.322E-11   # 10.0 MeV
     }
 
     if energy_mev not in K_AIR_TABLE:
-        raise ValueError(f"Error: No theoretical K_air/Phi value stored for {energy_mev} MeV. Please add it to the 'K_AIR_TABLE' dictionary.")
+        print(f"[WARNING] Exact energy {energy_mev} MeV not found in table.")
+        raise ValueError(f"No theoretical K_air value for {energy_mev} MeV.")
     
     return K_AIR_TABLE[energy_mev]
 # ===========================================================================

@@ -94,14 +94,15 @@ def get_theoretical_kerma_per_fluence(energy_mev):
     - 1.000 MeV: 0.02789 cm^2/g
     """
     K_AIR_TABLE = {
-        # Energy (MeV) : K_air/Phi (Gy*cm^2)
-        0.060: 3.220E-13,  # (0.060 * 1.602e-13 * 0.03350 * 1000)
-        1.0:   4.468E-12   # (1.0 * 1.602e-13 * 0.02789 * 1000)
-        # Add more energies here as needed
+        # Energy : K_air/Phi (Gy*cm^2)
+        0.1:   3.725E-13,  # 0.1 MeV
+        1.0:   4.468E-12,  # 1.0 MeV
+        10.0:  2.322E-11   # 10.0 MeV
     }
 
     if energy_mev not in K_AIR_TABLE:
-        raise ValueError(f"Error: No theoretical K_air/Phi value stored for {energy_mev} MeV. Please add it to the 'K_AIR_TABLE' dictionary.")
+        print(f"[WARNING] Exact energy {energy_mev} MeV not found in table.")
+        raise ValueError(f"No theoretical K_air value for {energy_mev} MeV.")
     
     return K_AIR_TABLE[energy_mev]
 # ===========================================================================
@@ -117,11 +118,18 @@ def get_beam_area_from_macro(macro_file_path):
     
     halfx = re.search(r"/gps/pos/halfx\s+([\d.]+)\s+cm", content)
     halfz = re.search(r"/gps/pos/halfz\s+([\d.]+)\s+cm", content)
+    halfy = re.search(r"/gps/pos/halfy\s+([\d.]+)\s+cm", content) # Check for halfy too
     
-    if not halfx or not halfz: raise ValueError(f"Could not determine beam area from {macro_file_path}")
+    if halfx and halfz:
+        # Case 1: Standard orientation (halfx * halfz)
+        return (2 * float(halfx.group(1))) * (2 * float(halfz.group(1)))
+    elif halfx and halfy:
+        # Case 2: Rotated orientation (halfx * halfy)
+        return (2 * float(halfx.group(1))) * (2 * float(halfy.group(1)))
+    else:
+        raise ValueError(f"Could not determine beam area from {macro_file_path} (looked for halfx/halfz or halfx/halfy)")
     
-    # Area = (2 * halfx) * (2 * halfz)
-    return (2 * float(halfx.group(1))) * (2 * float(halfz.group(1)))
+  
 
 def calculate_effective_dose(organ_data):
     """Calculates the total effective dose and provides a detailed breakdown."""

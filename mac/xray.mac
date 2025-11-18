@@ -1,22 +1,22 @@
 # Template for phantom irradiation.
 # Energy and particle count are set by the run.py script.
 /gps/particle gamma
-/gps/energy 60 keV
+/gps/energy 1 MeV
 
 # Source position: A plane 1m away from the origin
 /gps/pos/type Plane
 /gps/pos/shape Square
 /gps/pos/centre 0 100. 0 cm
 
-# ===================================================================
-# === MODIFICATION START: Beam area matched to phantom dimensions ===
-# ===================================================================
-#
+/gps/pos/rot1 1 0 0
+/gps/pos/rot2 0 0 1
+
+
 # Phantom X-dimension: 557.708 mm (55.77 cm)
 # Phantom Z-dimension: 1760.047 mm (176.00 cm)
 #
 /gps/pos/halfx 27.9 cm
-/gps/pos/halfz 88.1 cm
+/gps/pos/halfy 88.1 cm
 #
 # ===================================================================
 # === MODIFICATION END ===

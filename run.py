@@ -13,7 +13,7 @@ BUILD_DIR = "build"
 LOG_DIR = "run_logs"
 
 # Define the list of energies to simulate
-ENERGIES_TO_SIMULATE = ["1 MeV"]
+ENERGIES_TO_SIMULATE = ["0.1 MeV", "1 MeV", "10 MeV"]
 # Define the number of particles to simulate for the phantom run.
 PARTICLES_PHANTOM = 10000000
 
