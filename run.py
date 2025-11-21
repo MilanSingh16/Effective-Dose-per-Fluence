@@ -185,7 +185,7 @@ def main():
         # ===================================================================
         # === MODIFICATION START: Added -f flag for Female Phantom ===
         # ===================================================================
-        cmd_phantom = [executable_path, "-m", temp_xray_mac_path, "-o", xray_out_filename, "-f"]
+        cmd_phantom = [executable_path, "-m", temp_xray_mac_path, "-o", xray_out_filename]
         # ===================================================================
         # === MODIFICATION END ===
         # ===================================================================
