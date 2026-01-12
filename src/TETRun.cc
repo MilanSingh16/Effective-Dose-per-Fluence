@@ -4,11 +4,18 @@
 TETRun::TETRun()
 :G4Run(), fCollID_phantom(-1), fCollID_air(-1)
 {
-    
     G4SDManager* sdm = G4SDManager::GetSDMpointer();
     if(sdm) {
-      fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
-      fCollID_air = sdm->GetCollectionID("AirSD/kerma");
+        // Check if PhantomSD exists before asking for its collection
+        // The 'false' argument suppresses the warning if not found
+        if (sdm->FindSensitiveDetector("PhantomSD", false)) {
+            fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
+        }
+
+        // Check if AirSD exists before asking for its collection
+        if (sdm->FindSensitiveDetector("AirSD", false)) {
+            fCollID_air = sdm->GetCollectionID("AirSD/kerma");
+        }
     }
 }
 
@@ -22,9 +29,6 @@ void TETRun::RecordEvent(const G4Event* event)
     G4HCofThisEvent* HCE = event->GetHCofThisEvent();
     if (!HCE) return;
     
-    // The collection IDs are now guaranteed to be initialized, so we can
-    // proceed directly to checking if the hits collections are valid.
-
     // Safely process hits for the phantom
     if (fCollID_phantom >= 0) {
         auto* phantomEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_phantom));
@@ -47,7 +51,6 @@ void TETRun::RecordEvent(const G4Event* event)
         }
     }
 }
-
 
 void TETRun::Merge(const G4Run* run)
 {

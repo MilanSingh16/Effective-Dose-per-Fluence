@@ -12,6 +12,6 @@
 /gps/ang/type planar
 /gps/direction 0 -1 0
 
-# Run the simulation
-/run/beamOn 10000000
 
+# Run the simulation
+/run/beamOn 10000
