@@ -1,0 +1,26 @@
+# Template for phantom irradiation.
+# Energy and particle count are set by the run.py script.
+/gps/particle gamma
+/gps/energy 5.5010 MeV
+
+# Source position: A plane 1m away from the origin
+/gps/pos/type Plane
+/gps/pos/shape Rectangle
+
+# --- CRITICAL FIX: SHIFT CENTER TO MID-PHANTOM HEIGHT ---
+/gps/pos/centre 0 100. 88.1 cm
+# --------------------------------------------------------
+
+/gps/pos/rot1 1 0 0
+/gps/pos/rot2 0 0 1
+
+# Phantom Z-dimension is ~176 cm, so half-height is ~88 cm
+/gps/pos/halfx 35.0 cm
+/gps/pos/halfy 100.0 cm
+
+# Source direction: A parallel beam aimed at the phantom
+/gps/ang/type planar
+/gps/direction 0 -1 0
+
+# Run the simulation
+/run/beamOn 100000000

@@ -42,9 +42,8 @@
 
 void PrintUsage()
 {
-    G4cerr << "Usage: ./ICRP145phantoms -m [MACRO] -o [OUTPUT] [-f (female phantom)] [--air-kerma (run in air kerma mode)]" << G4endl;
-    G4cerr << "Example (Phantom): ./ICRP145phantoms -m xray.mac -o xray.out" << G4endl;
-    G4cerr << "Example (Air Kerma): ./ICRP145phantoms -m air_kerma.mac -o air_kerma.out --air-kerma" << G4endl;
+    G4cerr << "Usage: ./ICRP145phantoms -m [MACRO] -o [OUTPUT] [-f (female)] [-t THREADS] [--air-kerma]" << G4endl;
+    G4cerr << "Example: ./ICRP145phantoms -m xray.mac -t 48" << G4endl;
 }
 
 int main(int argc, char** argv)
@@ -53,7 +52,10 @@ int main(int argc, char** argv)
     G4String output;
     G4bool isAF(false);
     G4bool isAirKermaMode(false);
+    G4int nThreads = 4; // Default to 4 if not specified
     G4UIExecutive* ui = nullptr;
+
+    // --- ARGUMENT PARSING ---
     for (G4int i = 1; i < argc; i++) {
         if (G4String(argv[i]) == "-m") {
             macro = argv[i+1];
@@ -61,6 +63,10 @@ int main(int argc, char** argv)
         }
         else if (G4String(argv[i]) == "-o") {
             output = argv[i+1];
+            i++;
+        }
+        else if (G4String(argv[i]) == "-t") { // NEW: Handle Thread Count
+            nThreads = G4UIcommand::ConvertToInt(argv[i+1]);
             i++;
         }
         else if (G4String(argv[i]) == "-f") {
@@ -83,29 +89,19 @@ int main(int argc, char** argv)
     }
     
     auto* runManager = G4RunManagerFactory::CreateRunManager();
-    G4int nThreads = 4;
+    // Use the variable we parsed from arguments
     runManager->SetNumberOfThreads(nThreads);
+    G4cout << ">>> THREADS SET TO: " << nThreads << G4endl;
     
     TETModelImport* tetData = nullptr;
     if (!isAirKermaMode) {
         tetData = new TETModelImport(isAF, ui);
     }
 
-    // ========================================================================
-    // MODIFIED BLOCK: Correctly instantiate and pass the detector construction
-    // ========================================================================
-    // 1. Create the detector construction and store it in a variable.
     auto* detectorConstruction = new TETDetectorConstruction(tetData, isAirKermaMode);
-    
-    // 2. Initialize the detector with the run manager.
     runManager->SetUserInitialization(detectorConstruction);
-    
-    // 3. Initialize the physics list.
     runManager->SetUserInitialization(new TETPhysicsList());    
-    
-    // 4. Pass the CORRECT pointer (detectorConstruction) to the action initialization.
     runManager->SetUserInitialization(new TETActionInitialization(detectorConstruction, output));
-    // ========================================================================
     
     runManager->Initialize();
 
