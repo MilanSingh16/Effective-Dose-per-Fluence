@@ -1,8 +1,8 @@
 
 ================================================================================
 --- Analysis Report: 3.001 MeV ---
-Effective Dose per Particle: 5.7000e-16 Sv/source
-Theoretical K_air/Phi:       9.8700e-12 Gy*cm^2
-Effective Dose per Air Kerma (E/K): 8.0851e-01 Sv/Gy
-Uncertainty:                        0.15%
+Events: 100000000 | Area: 14000.00 cm2
+E_dose/particle: 3.6108e-35 Sv
+K_air/Phi:       9.8700e-12 Gy*cm2
+Effective Dose per Air Kerma (E/K): 5.1217e-20 Sv/Gy
 ================================================================================
