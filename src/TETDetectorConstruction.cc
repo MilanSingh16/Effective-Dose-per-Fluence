@@ -45,7 +45,7 @@ G4VPhysicalVolume* TETDetectorConstruction::ConstructForAirKerma()
     G4cout << "======================================================" << G4endl;
     
     // World Volume (Vacuum)
-    G4double worldXYZ = 10. * m;
+    G4double worldXYZ = 4.0 * m;
     G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
     G4VSolid* worldSolid = new G4Box("worldSolid", worldXYZ / 2, worldXYZ / 2, worldXYZ / 2);
     G4LogicalVolume* worldLogical = new G4LogicalVolume(worldSolid, vacuum, "worldLogical");

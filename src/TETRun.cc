@@ -6,12 +6,9 @@ TETRun::TETRun()
 {
     G4SDManager* sdm = G4SDManager::GetSDMpointer();
     if(sdm) {
-        // Check if PhantomSD exists before asking for its collection
         if (sdm->FindSensitiveDetector("PhantomSD", false)) {
             fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
         }
-
-        // Check if AirSD exists before asking for its collection
         if (sdm->FindSensitiveDetector("AirSD", false)) {
             fCollID_air = sdm->GetCollectionID("AirSD/kerma");
         }
@@ -25,14 +22,14 @@ TETRun::~TETRun()
 
 void TETRun::RecordEvent(const G4Event* event)
 {
-    // --- CRITICAL FIX: Increment the base class event counter ---
+    // --- CRITICAL FIX: THIS LINE MUST BE HERE ---
     G4Run::RecordEvent(event); 
-    // ------------------------------------------------------------
+    // --------------------------------------------
 
     G4HCofThisEvent* HCE = event->GetHCofThisEvent();
     if (!HCE) return;
     
-    // Safely process hits for the phantom
+    // Phantom Hits
     if (fCollID_phantom >= 0) {
         auto* phantomEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_phantom));
         if (phantomEvtMap) {
@@ -43,7 +40,7 @@ void TETRun::RecordEvent(const G4Event* event)
         }
     }
 
-    // Safely process hits for the air kerma calculation
+    // Air Hits (Optional)
     if (fCollID_air >= 0) {
         auto* airEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_air));
         if (airEvtMap) {
@@ -57,12 +54,10 @@ void TETRun::RecordEvent(const G4Event* event)
 
 void TETRun::Merge(const G4Run* run)
 {
- EDEPMAP localMap = static_cast<const TETRun*>(run)->fEdepMap;
-
- for(auto const& [copyNb, data] : localMap){
-	 fEdepMap[copyNb].first  += data.first;
-     fEdepMap[copyNb].second += data.second;
-	}
-
- G4Run::Merge(run);
+    const TETRun* localRun = static_cast<const TETRun*>(run);
+    for(auto const& [copyNb, data] : localRun->fEdepMap){
+        fEdepMap[copyNb].first  += data.first;
+        fEdepMap[copyNb].second += data.second;
+    }
+    G4Run::Merge(run);
 }

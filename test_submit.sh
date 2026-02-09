@@ -14,11 +14,11 @@ ANALYSIS_SCRIPT="$PROJECT_ROOT/mac/advanced_dose_analysis.py"
 
 # --- CRITICAL FIX: Point to the Data Directory ---
 # Ensures the simulation finds the phantom files
-export PHANTOM_PATH="$PROJECT_ROOT/build/ICRP145data" 
+export PHANTOM_PATH=$(pwd)/build/ICRP145data
 
 # --- MANUAL SELECTION ---
 # Change this number to test different jobs (e.g., 0, 10, 20)
-JOB_ID=10
+JOB_ID=2
 CURRENT_JOB_DIR="$PROJECT_ROOT/jobs/job_$JOB_ID"
 
 echo "================================================="

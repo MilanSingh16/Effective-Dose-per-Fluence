@@ -4,7 +4,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=48       # Request 48 Cores
 #SBATCH --time=04:00:00
-#SBATCH --array=0-40             # Range of jobs (Match setup output)
+#SBATCH --array=2             # Range of jobs (Match setup output)
 #SBATCH --output=jobs/job_%a/slurm_%A_%a.out
 #SBATCH --error=jobs/job_%a/slurm_%A_%a.err
 
@@ -14,7 +14,7 @@ EXE_PATH="$PROJECT_ROOT/build/ICRP145phantoms"
 ANALYSIS_SCRIPT="$PROJECT_ROOT/mac/advanced_dose_analysis.py"
 
 # Point to data folder in build
-export PHANTOM_PATH="$PROJECT_ROOT/build/ICRP145data" 
+export PHANTOM_PATH=$(pwd)/build/ICRP145data 
 
 # --- ARRAY LOGIC ---
 JOB_ID=$SLURM_ARRAY_TASK_ID
