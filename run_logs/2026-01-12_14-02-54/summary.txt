@@ -1,2 +1,0 @@
-Energy (MeV) | Conversion Factor
-1.000000     | 8.698683e-01

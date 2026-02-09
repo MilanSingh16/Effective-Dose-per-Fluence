@@ -2,7 +2,7 @@ import os
 import shutil
 
 # --- Configuration ---
-TEMPLATE_MACRO = "xray.mac"
+TEMPLATE_MACRO = "source.mac"
 JOB_DIR = "jobs_female"       # <--- Points to Female Directory
 START_MEV = 0.001
 END_MEV   = 20.0

@@ -7,7 +7,6 @@ TETRun::TETRun()
     G4SDManager* sdm = G4SDManager::GetSDMpointer();
     if(sdm) {
         // Check if PhantomSD exists before asking for its collection
-        // The 'false' argument suppresses the warning if not found
         if (sdm->FindSensitiveDetector("PhantomSD", false)) {
             fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
         }
@@ -26,6 +25,10 @@ TETRun::~TETRun()
 
 void TETRun::RecordEvent(const G4Event* event)
 {
+    // --- CRITICAL FIX: Increment the base class event counter ---
+    G4Run::RecordEvent(event); 
+    // ------------------------------------------------------------
+
     G4HCofThisEvent* HCE = event->GetHCofThisEvent();
     if (!HCE) return;
     
