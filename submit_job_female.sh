@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --job-name=Geant4_Fem
-#SBATCH --nodes=1
+#SBATCH --nodes=1                 # CORRECTED: 1 node per job
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=48       # Request 48 Cores
-#SBATCH --time=04:00:00
-#SBATCH --array=0-40             # Range of jobs
+#SBATCH --cpus-per-task=48        
+#SBATCH --time=24:00:00
+#SBATCH --array=0-56              # 57 Jobs total
 #SBATCH --output=jobs_female/job_%a/slurm_%A_%a.out
 #SBATCH --error=jobs_female/job_%a/slurm_%A_%a.err
 
@@ -13,7 +13,6 @@ PROJECT_ROOT=$(pwd)
 EXE_PATH="$PROJECT_ROOT/build/ICRP145phantoms"
 ANALYSIS_SCRIPT="$PROJECT_ROOT/mac/advanced_dose_analysis.py"
 
-# Point to data folder in build
 export PHANTOM_PATH="$PROJECT_ROOT/build/ICRP145data" 
 
 # --- ARRAY LOGIC ---
@@ -34,7 +33,6 @@ fi
 cd $CURRENT_JOB_DIR
 
 # 1. Run Geant4 Simulation
-# USES -t 48 AND -f (Female)
 echo ">>> Starting Geant4 Simulation (Female)..."
 $EXE_PATH -m run.mac -o output.out -t 48 -f > simulation.log 2>&1
 

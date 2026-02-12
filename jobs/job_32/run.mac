@@ -11,4 +11,6 @@
 /gps/ang/type planar         # Parallel beam
 /gps/direction 0 -1 0        # Shoots straight back (-Y)
 
-/gps/energy 16.0010 MeV
+
+/gps/energy 3.000000 MeV
+/run/beamOn 100000000
