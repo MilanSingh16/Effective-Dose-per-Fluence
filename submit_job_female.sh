@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=Geant4_Fem
-#SBATCH --nodes=1                 # CORRECTED: 1 node per job
-#SBATCH --ntasks=1
+#SBATCH --nodes=5                 # CORRECTED: 1 node per job
+#SBATCH --ntasks=5
 #SBATCH --cpus-per-task=48        
 #SBATCH --time=24:00:00
 #SBATCH --array=0-56              # 57 Jobs total
