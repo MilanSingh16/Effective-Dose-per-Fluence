@@ -66,51 +66,6 @@ def parse_phantom_data(file_content):
         except: continue
     return organ_data
 
-def get_theoretical_kerma_per_fluence(energy_mev):
-    # NIST Data (Energy in MeV -> mu_en/rho in cm^2/g)
-    NIST_DATA = {
-        0.001: 3.599E+03, 0.0015: 1.188E+03, 0.002: 5.262E+02, 0.003: 1.614E+02, 
-        0.004: 7.636E+01, 0.005: 4.027E+01, 0.006: 2.341E+01, 0.008: 9.921E+00, 
-        0.010: 4.639E+00, 0.015: 1.289E+00, 0.020: 5.352E-01, 0.030: 1.503E-01,
-        0.040: 6.702E-02, 0.050: 4.102E-02, 0.060: 3.036E-02, 0.080: 2.404E-02, 
-        0.100: 2.325E-02, 0.150: 2.494E-02, 0.200: 2.670E-02, 0.300: 2.870E-02, 
-        0.400: 2.954E-02, 0.500: 2.964E-02, 0.600: 2.949E-02, 0.800: 2.879E-02,
-        1.000: 2.789E-02, 1.250: 2.668E-02, 1.500: 2.547E-02, 2.000: 2.339E-02, 
-        3.000: 2.053E-02, 4.000: 1.867E-02, 5.000: 1.737E-02, 6.000: 1.643E-02, 
-        8.000: 1.517E-02, 10.00: 1.446E-02, 15.00: 1.346E-02, 20.00: 1.298E-02
-    }
-    
-    sorted_energies = sorted(NIST_DATA.keys())
-    
-    # --- LOG-LOG INTERPOLATION ---
-    if energy_mev in NIST_DATA:
-        mu = NIST_DATA[energy_mev]
-    elif energy_mev < sorted_energies[0]:
-        # Extrapolate from first two points
-        e1, e2 = sorted_energies[0], sorted_energies[1]
-        y1, y2 = NIST_DATA[e1], NIST_DATA[e2]
-        slope = math.log(y2/y1) / math.log(e2/e1)
-        mu = y1 * math.pow(energy_mev/e1, slope)
-    elif energy_mev > sorted_energies[-1]:
-        # Extrapolate from last two points
-        e1, e2 = sorted_energies[-2], sorted_energies[-1]
-        y1, y2 = NIST_DATA[e1], NIST_DATA[e2]
-        slope = math.log(y2/y1) / math.log(e2/e1)
-        mu = y2 * math.pow(energy_mev/e2, slope)
-    else:
-        # Interpolate
-        for i in range(len(sorted_energies)-1):
-            if sorted_energies[i] < energy_mev < sorted_energies[i+1]:
-                e1, e2 = sorted_energies[i], sorted_energies[i+1]
-                y1, y2 = NIST_DATA[e1], NIST_DATA[e2]
-                slope = math.log(y2/y1) / math.log(e2/e1)
-                mu = y1 * math.pow(energy_mev/e1, slope)
-                break
-                
-    # Convert mu_en/rho (cm^2/g) to Energy/Fluence (Gy * cm^2)
-    # Unit Conv: MeV * 1.602e-13 J/MeV * 1000 g/kg = 1.602e-10
-    return energy_mev * mu * 1.602176634e-10
-
 def get_beam_area_from_macro(macro_path):
     try:
         with open(macro_path, 'r') as f: content = f.read()
@@ -126,7 +81,6 @@ def get_beam_area_from_macro(macro_path):
     return 1.0
 
 def calculate_effective_dose(organ_data, num_events):
-    # Sum Energy per Tissue
     temp_doses = {}
     for org_id, data in organ_data.items():
         t_name = ORGAN_MAP.get(org_id)
@@ -136,7 +90,6 @@ def calculate_effective_dose(organ_data, num_events):
             temp_doses[t_name]['energy'] += data['energy_MeV']
             temp_doses[t_name]['mass'] += data['mass_g']
 
-    # Convert to Dose (Sv per particle)
     final_doses = {}
     J_PER_MEV = 1.602176634e-13
     KG_PER_G = 1e-3
@@ -148,14 +101,12 @@ def calculate_effective_dose(organ_data, num_events):
             dose_Gy = total_J / total_kg
             final_doses[t] = dose_Gy / num_events
 
-    # Remainder Arithmetic Mean
     remainder_keys = [k for k in final_doses.keys() if k.startswith("Remainder_")]
     if remainder_keys:
         final_doses["Remainder"] = sum(final_doses[k] for k in remainder_keys) / len(remainder_keys)
     else:
         final_doses["Remainder"] = 0.0
 
-    # Weighted Sum (Effective Dose)
     e_dose = 0.0
     for t in WT_FACTORS:
         dose = final_doses.get(t, 0.0)
@@ -176,15 +127,18 @@ def main():
         num_events = parse_header(content)
         organ_data = parse_phantom_data(content)
         
+        # Effective Dose per Particle (E)
         e_dose_per_particle = calculate_effective_dose(organ_data, num_events)
-        k_air_per_fluence = get_theoretical_kerma_per_fluence(energy_mev)
+        
+        # Beam Area (A)
         area = get_beam_area_from_macro(macro_file)
         
-        conversion = 0.0
-        if k_air_per_fluence > 0:
-            conversion = (e_dose_per_particle * area) / k_air_per_fluence
+        # --- CALCULATION: E/Phi = E * Area ---
+        conversion = e_dose_per_particle * area
             
-        print(f"Effective Dose per Air Kerma (E/K): {conversion:.6e} Sv/Gy")
+        print(f"Effective Dose per Fluence (E/Phi): {conversion:.6e} Sv*cm2")
+        # Print for run.py regex parsing
+        print(f"BATCH_RESULT: {energy_mev} {conversion}")
         
     except Exception as e:
         print(f"Error: {e}")

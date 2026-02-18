@@ -1,0 +1,2 @@
+Effective Dose per Fluence (E/Phi): 2.015416e-11 Sv*cm2
+BATCH_RESULT: 10.5 2.0154161960072397e-11

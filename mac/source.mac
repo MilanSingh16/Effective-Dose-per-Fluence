@@ -1,5 +1,5 @@
 /gps/verbose 0
-/gps/particle gamma
+/gps/particle ga
 
 # --- MEGA PLANE SOURCE (Standard Parallel Beam) ---
 /gps/pos/type Plane

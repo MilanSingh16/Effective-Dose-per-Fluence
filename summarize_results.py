@@ -7,15 +7,15 @@ SUMMARY_FILE = "final_conversion_factors.txt"
 def parse_conversion_factor(file_path):
     """
     Reads the output of advanced_dose_analysis.py to find the final result.
-    Looks for line: "Effective Dose per Air Kerma (E/K): X.XXXX Sv/Gy"
+    Looks for line: "Effective Dose per Fluence (E/Phi): X.XXXX Sv*cm2"
     """
     if not os.path.exists(file_path):
         return None
     
     with open(file_path, 'r') as f:
         content = f.read()
-        # Regex to find the specific output line from your script
-        match = re.search(r"Effective Dose per Air Kerma \(E/K\):\s+([0-9\.\+eE\-]+)", content)
+        # UPDATED REGEX: Matches "Effective Dose per Fluence (E/Phi)"
+        match = re.search(r"Effective Dose per Fluence \(E/Phi\):\s+([0-9\.\+eE\-]+)", content)
         if match:
             return float(match.group(1))
     return None
@@ -55,7 +55,8 @@ def main():
 
     # Write Final Table
     with open(SUMMARY_FILE, 'w') as f:
-        header = f"{'Energy (MeV)':<15} | {'Conversion Factor (Sv/Gy)':<25}"
+        # UPDATED HEADER
+        header = f"{'Energy (MeV)':<15} | {'Conversion Factor (Sv*cm2)':<25}"
         f.write(header + "\n")
         f.write("-" * 45 + "\n")
         
@@ -71,4 +72,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

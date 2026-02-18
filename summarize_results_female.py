@@ -1,15 +1,16 @@
 import os
 import re
 
-JOB_DIR = "jobs_female"                    # <--- CHANGED: Reads from Female jobs
-SUMMARY_FILE = "final_summary_female.txt"  # <--- CHANGED: separate output file
+JOB_DIR = "jobs_female"                    
+SUMMARY_FILE = "final_summary_female.txt"  
 
 def parse_conversion_factor(file_path):
     if not os.path.exists(file_path):
         return None
     with open(file_path, 'r') as f:
         content = f.read()
-        match = re.search(r"Effective Dose per Air Kerma \(E/K\):\s+([0-9\.\+eE\-]+)", content)
+        # UPDATED REGEX
+        match = re.search(r"Effective Dose per Fluence \(E/Phi\):\s+([0-9\.\+eE\-]+)", content)
         if match:
             return float(match.group(1))
     return None
@@ -46,7 +47,8 @@ def main():
     results.sort(key=lambda x: x[0])
 
     with open(SUMMARY_FILE, 'w') as f:
-        header = f"{'Energy (MeV)':<15} | {'Female Conversion Factor (Sv/Gy)':<30}"
+        # UPDATED HEADER
+        header = f"{'Energy (MeV)':<15} | {'Female Conversion (Sv*cm2)':<30}"
         f.write(header + "\n")
         f.write("-" * 50 + "\n")
         
