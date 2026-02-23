@@ -1,5 +1,5 @@
 /gps/verbose 0
-/gps/particle e-
+/gps/particle gamma
 
 # --- MEGA PLANE SOURCE (True AP Beam) ---
 /gps/pos/type Plane
