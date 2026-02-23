@@ -7,15 +7,15 @@ SUMMARY_FILE = "final_conversion_factors.txt"
 def parse_conversion_factor(file_path):
     """
     Reads the output of advanced_dose_analysis.py to find the final result.
-    Looks for line: "Effective Dose per Fluence (E/Phi): X.XXXX Sv*cm2"
+    Looks for line: "Effective Dose per Air Kerma (E/Ka): X.XXXX Sv/Gy"
     """
     if not os.path.exists(file_path):
         return None
     
     with open(file_path, 'r') as f:
         content = f.read()
-        # UPDATED REGEX: Matches "Effective Dose per Fluence (E/Phi)"
-        match = re.search(r"Effective Dose per Fluence \(E/Phi\):\s+([0-9\.\+eE\-]+)", content)
+        # UPDATED REGEX: Matches "Effective Dose per Air Kerma (E/Ka)"
+        match = re.search(r"Effective Dose per Air Kerma \(E/Ka\):\s+([0-9\.\+eE\-]+)", content)
         if match:
             return float(match.group(1))
     return None
@@ -55,8 +55,8 @@ def main():
 
     # Write Final Table
     with open(SUMMARY_FILE, 'w') as f:
-        # UPDATED HEADER
-        header = f"{'Energy (MeV)':<15} | {'Conversion Factor (Sv*cm2)':<25}"
+        # UPDATED HEADER for Sv/Gy
+        header = f"{'Energy (MeV)':<15} | {'Conversion Factor (Sv/Gy)':<25}"
         f.write(header + "\n")
         f.write("-" * 45 + "\n")
         
@@ -64,7 +64,8 @@ def main():
         print("-" * 45)
         
         for e, factor in results:
-            line = f"{e:<15.4f} | {factor:<25.6e}"
+            # Using .4f as Sv/Gy is typically in the 0.1 to 2.5 range, making float clearer
+            line = f"{e:<15.4f} | {factor:<25.4f}" 
             f.write(line + "\n")
             print(line)
 
