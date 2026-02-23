@@ -28,13 +28,19 @@ include_directories(${PROJECT_SOURCE_DIR}/include)
 # NB: headers are included so they will show up in IDEs
 #
 file(GLOB sources ${PROJECT_SOURCE_DIR}/src/*.cc)
+# Remove main files from sources list to avoid multiple definition of main
+list(REMOVE_ITEM sources
+  "${PROJECT_SOURCE_DIR}/src/ICRP145phantoms.cc"
+  "${PROJECT_SOURCE_DIR}/src/ICRP145standalone.cc"
+)
+
 file(GLOB headers ${PROJECT_SOURCE_DIR}/include/*.hh)
 
 #----------------------------------------------------------------------------
 # Add the executable, and link it to the Geant4 libraries
 #
-add_executable(ICRP145phantoms ICRP145phantoms.cc ${sources} ${headers})
-add_executable(ICRP145standalone ICRP145standalone.cc ${sources} ${headers})
+add_executable(ICRP145phantoms src/ICRP145phantoms.cc ${sources} ${headers})
+add_executable(ICRP145standalone src/ICRP145standalone.cc ${sources} ${headers})
 
 target_link_libraries(ICRP145phantoms ${Geant4_LIBRARIES})
 target_link_libraries(ICRP145standalone ${Geant4_LIBRARIES} )
@@ -58,7 +64,7 @@ set(EXTERNAL_SCRIPTS
 
 foreach(_script ${EXTERNAL_SCRIPTS})
   configure_file(
-    ${PROJECT_SOURCE_DIR}/${_script}
+    ${PROJECT_SOURCE_DIR}/mac/${_script}
     ${PROJECT_BINARY_DIR}/${_script}
     COPYONLY
     )

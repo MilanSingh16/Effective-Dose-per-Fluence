@@ -18,7 +18,7 @@ def main():
     """
     try:
         # Get the absolute path of the directory where the script is located
-        project_root = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         build_path = os.path.join(project_root, BUILD_DIRECTORY)
 
         # --- Step 1: Remove the old build directory ---
