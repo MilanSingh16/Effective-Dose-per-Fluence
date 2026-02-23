@@ -4,6 +4,7 @@ import re
 # Output files
 SUMMARY_FILE_MALE = "summary_male.csv"
 SUMMARY_FILE_FEMALE = "summary_female.csv"
+SUMMARY_FILE_AVERAGE = "summary_average.csv"
 
 # Geometries to read in order
 GEOMETRIES = ["AP", "PA", "ISO"]
@@ -11,25 +12,33 @@ GEOMETRIES = ["AP", "PA", "ISO"]
 def parse_conversion_factor(file_path):
     """
     Reads the output of advanced_dose_analysis.py to find the final result.
-    Looks for line: "Effective Dose per Air Kerma (E/Ka): X.XXXX Sv/Gy"
+    Looks for line: "BATCH_RESULT: {energy} {conversion} {rel_error}"
+    Returns (conversion, rel_error)
     """
     if not os.path.exists(file_path):
-        return None
+        return None, None
 
     with open(file_path, 'r') as f:
         content = f.read()
-        match = re.search(r"Effective Dose per Air Kerma \(E/Ka\):\s+([0-9\.\+eE\-]+)", content)
+        # Updated regex to capture conversion and relative error
+        match = re.search(r"BATCH_RESULT:\s+([0-9\.\+eE\-]+)\s+([0-9\.\+eE\-]+)\s+([0-9\.\+eE\-]+)", content)
         if match:
-            return float(match.group(1))
-    return None
+            return float(match.group(2)), float(match.group(3))
+
+        # Fallback for old format (should not happen with new analysis script but good for safety)
+        match_old = re.search(r"BATCH_RESULT:\s+([0-9\.\+eE\-]+)\s+([0-9\.\+eE\-]+)", content)
+        if match_old:
+             return float(match_old.group(2)), 0.0
+
+    return None, None
 
 def process_gender(job_dir, output_file):
     if not os.path.exists(job_dir):
         print(f"Directory {job_dir} not found. Skipping.")
-        return
+        return {}
 
     print(f"Processing {job_dir}...")
-    results = []
+    results = {} # Key: Energy, Value: {Geo: (Factor, Error)}
 
     # Iterate over jobs (energies)
     subdirs = [d for d in os.listdir(job_dir) if d.startswith("job_")]
@@ -51,33 +60,86 @@ def process_gender(job_dir, output_file):
         factors = {}
         for geo in GEOMETRIES:
             geo_path = os.path.join(full_path, geo, "analysis_result.txt")
-            factor = parse_conversion_factor(geo_path)
-            factors[geo] = factor if factor is not None else "NaN"
+            val, err = parse_conversion_factor(geo_path)
+            if val is not None:
+                factors[geo] = (val, err)
+            else:
+                factors[geo] = ("NaN", "NaN")
 
-        results.append((energy, factors))
+        results[energy] = factors
 
-    # Sort by energy
-    results.sort(key=lambda x: x[0])
+    # Sort keys for writing
+    sorted_energies = sorted(results.keys())
 
     # Write CSV
+    with open(output_file, 'w') as f:
+        # Header: Energy (MeV), AP (Sv/Gy), AP Error, PA (Sv/Gy), PA Error, ISO (Sv/Gy), ISO Error
+        header = "Energy (MeV)"
+        for geo in GEOMETRIES:
+            header += f",{geo} (Sv/Gy),{geo} Error"
+        f.write(header + "\n")
+
+        for energy in sorted_energies:
+            line = f"{energy:.6f}"
+
+            geo_data = results[energy]
+            for geo in GEOMETRIES:
+                if geo in geo_data:
+                    val, err = geo_data[geo]
+                    if val != "NaN":
+                        line += f",{val:.6e},{err:.6e}"
+                    else:
+                        line += ",NaN,NaN"
+                else:
+                    line += ",NaN,NaN"
+
+            f.write(line + "\n")
+
+    print(f"Summary written to {output_file}")
+    return results
+
+def calculate_average_gender(male_data, female_data, output_file):
+    print(f"Calculating averages to {output_file}...")
+
+    # Get all unique energies
+    all_energies = set(male_data.keys()) | set(female_data.keys())
+    sorted_energies = sorted(list(all_energies))
+
     with open(output_file, 'w') as f:
         # Header: Energy (MeV), AP (Sv/Gy), PA (Sv/Gy), ISO (Sv/Gy)
         f.write("Energy (MeV),AP (Sv/Gy),PA (Sv/Gy),ISO (Sv/Gy)\n")
 
-        for energy, factors in results:
-            # Format energy and factors. If NaN, print NaN.
-            ap_val = f"{factors['AP']:.6e}" if factors['AP'] != "NaN" else "NaN"
-            pa_val = f"{factors['PA']:.6e}" if factors['PA'] != "NaN" else "NaN"
-            iso_val = f"{factors['ISO']:.6e}" if factors['ISO'] != "NaN" else "NaN"
+        for energy in sorted_energies:
+            line = f"{energy:.6f}"
 
-            line = f"{energy:.6f},{ap_val},{pa_val},{iso_val}"
+            for geo in GEOMETRIES:
+                val_m = male_data.get(energy, {}).get(geo, ("NaN", "NaN"))[0]
+                val_f = female_data.get(energy, {}).get(geo, ("NaN", "NaN"))[0]
+
+                # Check for "NaN" string explicitly before math
+                m_is_nan = (val_m == "NaN")
+                f_is_nan = (val_f == "NaN")
+
+                if not m_is_nan and not f_is_nan:
+                    avg = (val_m + val_f) / 2.0
+                    line += f",{avg:.6e}"
+                elif not m_is_nan:
+                    line += f",{val_m:.6e}" # Fallback if only one exists? Or NaN? Let's treat as partial data.
+                elif not f_is_nan:
+                     line += f",{val_f:.6e}"
+                else:
+                    line += ",NaN"
+
             f.write(line + "\n")
 
-    print(f"Summary written to {output_file}")
+    print(f"Average summary written to {output_file}")
 
 def main():
-    process_gender("jobs_male", SUMMARY_FILE_MALE)
-    process_gender("jobs_female", SUMMARY_FILE_FEMALE)
+    male_results = process_gender("jobs_male", SUMMARY_FILE_MALE)
+    female_results = process_gender("jobs_female", SUMMARY_FILE_FEMALE)
+
+    # Pass dictionaries directly
+    calculate_average_gender(male_results, female_results, SUMMARY_FILE_AVERAGE)
 
 if __name__ == "__main__":
     main()

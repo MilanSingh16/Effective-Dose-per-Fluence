@@ -140,9 +140,15 @@ def parse_phantom_data(file_content):
             parts = line.split('|')
             organ_id = int(parts[0].strip())
             vals = parts[1].split()
+            # vals[0]: mass (g), vals[1]: energy (MeV), vals[2]: relative error
+            mass_g = float(vals[0])
+            energy_MeV = float(vals[1])
+            rel_error = float(vals[2]) if len(vals) > 2 else 0.0
+
             organ_data[organ_id] = {
-                'mass_g': float(vals[0]), 
-                'energy_MeV': float(vals[1]),
+                'mass_g': mass_g,
+                'energy_MeV': energy_MeV,
+                'rel_error': rel_error
             }
         except: continue
     return organ_data
@@ -174,15 +180,25 @@ def get_beam_area_from_macro(macro_path):
 
 def calculate_effective_dose(organ_data, num_events):
     temp_doses = {}
+    # Structure: tissue_name -> {'energy': total_MeV, 'mass': total_g, 'abs_err_sq': sum_sq_abs_error_MeV}
+
     for org_id, data in organ_data.items():
         t_name = ORGAN_MAP.get(org_id)
         if t_name:
             if t_name not in temp_doses: 
-                temp_doses[t_name] = {'energy': 0.0, 'mass': 0.0}
-            temp_doses[t_name]['energy'] += data['energy_MeV']
-            temp_doses[t_name]['mass'] += data['mass_g']
+                temp_doses[t_name] = {'energy': 0.0, 'mass': 0.0, 'abs_err_sq': 0.0}
 
-    final_doses = {}
+            e_val = data['energy_MeV']
+            rel_err = data['rel_error']
+            # Absolute Error in Energy = Energy * Relative Error
+            abs_err = e_val * rel_err
+
+            temp_doses[t_name]['energy'] += e_val
+            temp_doses[t_name]['mass'] += data['mass_g']
+            # Error Propagation: Sum of squares of absolute errors (assuming independent)
+            temp_doses[t_name]['abs_err_sq'] += abs_err * abs_err
+
+    final_doses = {} # Stores (Dose_Gy_per_Particle, Abs_Error_Gy_per_Particle)
     J_PER_MEV = 1.602176634e-13
     KG_PER_G = 1e-3
     
@@ -190,21 +206,53 @@ def calculate_effective_dose(organ_data, num_events):
         if d['mass'] > 0:
             total_J = d['energy'] * J_PER_MEV
             total_kg = d['mass'] * KG_PER_G
-            dose_Gy = total_J / total_kg
-            final_doses[t] = dose_Gy / num_events
 
+            # Dose per particle
+            dose_Gy_total = total_J / total_kg # Total dose over all events
+            dose_per_particle = dose_Gy_total / num_events
+
+            # Error propagation for dose
+            # Abs Err (J) = sqrt(sum_sq_abs_err_MeV) * J_PER_MEV
+            abs_err_J = math.sqrt(d['abs_err_sq']) * J_PER_MEV
+            abs_err_Gy_total = abs_err_J / total_kg
+            abs_err_per_particle = abs_err_Gy_total / num_events
+
+            final_doses[t] = (dose_per_particle, abs_err_per_particle)
+
+    # Handle Remainder Tissues
     remainder_keys = [k for k in final_doses.keys() if k.startswith("Remainder_")]
     if remainder_keys:
-        final_doses["Remainder"] = sum(final_doses[k] for k in remainder_keys) / len(remainder_keys)
+        # Remainder is arithmetic mean of its components
+        sum_dose = 0.0
+        sum_err_sq = 0.0
+        for k in remainder_keys:
+            d_val, d_err = final_doses[k]
+            sum_dose += d_val
+            sum_err_sq += d_err * d_err
+
+        rem_dose = sum_dose / len(remainder_keys)
+        # Error of mean: sqrt(sum(errors^2)) / N
+        rem_err = math.sqrt(sum_err_sq) / len(remainder_keys)
+        final_doses["Remainder"] = (rem_dose, rem_err)
     else:
-        final_doses["Remainder"] = 0.0
+        final_doses["Remainder"] = (0.0, 0.0)
 
     e_dose = 0.0
+    e_dose_err_sq = 0.0
+
     for t in WT_FACTORS:
-        dose = final_doses.get(t, 0.0)
-        e_dose += dose * WT_FACTORS[t]
+        dose_data = final_doses.get(t, (0.0, 0.0))
+        d_val = dose_data[0]
+        d_err = dose_data[1]
+        wt = WT_FACTORS[t]
+
+        e_dose += d_val * wt
+        # Error propagation: (Wt * err)^2
+        e_dose_err_sq += (d_err * wt) ** 2
+
+    e_dose_err = math.sqrt(e_dose_err_sq)
         
-    return e_dose
+    return e_dose, e_dose_err
 
 def main():
     if len(sys.argv) < 4:
@@ -219,14 +267,15 @@ def main():
         num_events = parse_header(content)
         organ_data = parse_phantom_data(content)
         
-        # Effective Dose per Particle (E)
-        e_dose_per_particle = calculate_effective_dose(organ_data, num_events)
+        # Effective Dose per Particle (E) and Absolute Error
+        e_dose_per_particle, e_dose_abs_err = calculate_effective_dose(organ_data, num_events)
         
         # Beam Area (A)
         area = get_beam_area_from_macro(macro_file)
         
         # --- CALCULATION: E/Phi = E * Area ---
         e_phi = e_dose_per_particle * area
+        e_phi_err = e_dose_abs_err * area # Absolute error scaled by constant area
         
         # --- CALCULATION: Air Kerma per Fluence ---
         ka_phi = calculate_air_kerma_per_fluence(energy_mev)
@@ -234,13 +283,21 @@ def main():
         # --- FINAL: Effective Dose per Air Kerma ---
         if ka_phi > 0:
             conversion = e_phi / ka_phi
+            # Relative Error of Result = Relative Error of E_Phi
+            # (Assuming negligible error in ka_phi and area)
+            if e_phi > 0:
+                final_rel_err = e_phi_err / e_phi
+            else:
+                final_rel_err = 0.0
         else:
             conversion = 0.0
+            final_rel_err = 0.0
             
         print(f"Effective Dose per Fluence (E/Phi): {e_phi:.6e} Sv*cm2")
         print(f"Effective Dose per Air Kerma (E/Ka): {conversion:.6f} Sv/Gy")
+        print(f"Relative Error: {final_rel_err:.6f}")
         # Print for run.py regex parsing
-        print(f"BATCH_RESULT: {energy_mev} {conversion}")
+        print(f"BATCH_RESULT: {energy_mev} {conversion} {final_rel_err}")
         
     except Exception as e:
         print(f"Error: {e}")
