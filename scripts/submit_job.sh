@@ -4,9 +4,9 @@
 #SBATCH --ntasks=1                # 1 task per job
 #SBATCH --cpus-per-task=48        # 48 threads per task
 #SBATCH --time=24:00:00
-#SBATCH --array=0-56              # 57 Jobs total (Verify with setup script)
-#SBATCH --output=jobs_male/job_%a/slurm_%A_%a.out
-#SBATCH --error=jobs_male/job_%a/slurm_%A_%a.err
+#SBATCH --array=0-170             # 57 Energies * 3 Geometries = 171 Jobs total
+#SBATCH --output=jobs_male/slurm_%A_%a.out
+#SBATCH --error=jobs_male/slurm_%A_%a.err
 
 # --- PATH CONFIGURATION ---
 # Determine Project Root
@@ -29,11 +29,31 @@ ANALYSIS_SCRIPT="$PROJECT_ROOT/scripts/advanced_dose_analysis.py"
 export PHANTOM_PATH="$PROJECT_ROOT/build/ICRP145data"
 
 # --- ARRAY LOGIC ---
-JOB_ID=$SLURM_ARRAY_TASK_ID
-CURRENT_JOB_DIR="$PROJECT_ROOT/jobs_male/job_$JOB_ID"
+# Map SLURM_ARRAY_TASK_ID to Energy Index and Geometry
+# Task ID = (Energy Index * 3) + Geometry Index
+# Geometry Index: 0=AP, 1=PA, 2=ISO
+
+ENERGY_IDX=$((SLURM_ARRAY_TASK_ID / 3))
+GEO_IDX=$((SLURM_ARRAY_TASK_ID % 3))
+
+# Map Geometry Index to String
+case $GEO_IDX in
+    0) GEO="AP" ;;
+    1) GEO="PA" ;;
+    2) GEO="ISO" ;;
+    *) echo "Error: Invalid Geometry Index"; exit 1 ;;
+esac
+
+CURRENT_JOB_DIR="$PROJECT_ROOT/jobs_male/job_$ENERGY_IDX"
+
+# Ensure log directory exists (slurm output goes here now)
+mkdir -p "$PROJECT_ROOT/jobs_male"
 
 echo "================================================="
-echo "MALE PHANTOM RUN: Index $JOB_ID"
+echo "MALE PHANTOM RUN"
+echo "Job Index: $SLURM_ARRAY_TASK_ID"
+echo "Energy Index: $ENERGY_IDX"
+echo "Geometry: $GEO"
 echo "Running on Node: $(hostname)"
 echo "Directory: $CURRENT_JOB_DIR"
 echo "================================================="
@@ -53,31 +73,28 @@ fi
 ENERGY_VAL=$(cat energy.txt)
 echo "Energy: $ENERGY_VAL MeV"
 
-# 2. Iterate Geometries
-for GEO in AP PA ISO; do
-    echo "-------------------------------------------------"
-    echo ">>> Starting Simulation for Geometry: $GEO"
+# 2. Run Simulation for Specific Geometry
+echo "-------------------------------------------------"
+echo ">>> Starting Simulation for Geometry: $GEO"
 
-    GEO_DIR="$CURRENT_JOB_DIR/$GEO"
-    if [ ! -d "$GEO_DIR" ]; then
-        echo "ERROR: Geometry directory $GEO_DIR missing."
-        continue
-    fi
+GEO_DIR="$CURRENT_JOB_DIR/$GEO"
+if [ ! -d "$GEO_DIR" ]; then
+    echo "ERROR: Geometry directory $GEO_DIR missing."
+    exit 1
+fi
 
-    cd $GEO_DIR
+cd $GEO_DIR
 
-    # Run Simulation (Male: no -f)
-    $EXE_PATH -m run.mac -o output.out -t 48 > simulation.log 2>&1
+# Run Simulation (Male: no -f)
+$EXE_PATH -m run.mac -o output.out -t 48 > simulation.log 2>&1
 
-    if [ ! -f "output.out" ]; then
-        echo "ERROR: Simulation failed for $GEO. Check simulation.log."
-    else
-        # Run Analysis
-        echo ">>> Running Analysis for $GEO..."
-        python3 $ANALYSIS_SCRIPT output.out run.mac $ENERGY_VAL > analysis_result.txt
-    fi
-
-    cd "$CURRENT_JOB_DIR"
-done
+if [ ! -f "output.out" ]; then
+    echo "ERROR: Simulation failed for $GEO. Check simulation.log."
+    exit 1
+else
+    # Run Analysis
+    echo ">>> Running Analysis for $GEO..."
+    python3 $ANALYSIS_SCRIPT output.out run.mac $ENERGY_VAL > analysis_result.txt
+fi
 
 echo ">>> Job Complete."
