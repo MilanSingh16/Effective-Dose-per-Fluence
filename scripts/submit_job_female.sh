@@ -9,8 +9,20 @@
 #SBATCH --error=jobs_female/job_%a/slurm_%A_%a.err
 
 # --- PATH CONFIGURATION ---
-# Assumes this script is submitted from the project root directory
-PROJECT_ROOT=$(pwd)
+# Determine Project Root
+if [ -n "$SLURM_SUBMIT_DIR" ]; then
+    PROJECT_ROOT="$SLURM_SUBMIT_DIR"
+else
+    PROJECT_ROOT=$(pwd)
+fi
+
+# Check if we are inside the scripts directory
+if [[ "$PROJECT_ROOT" == */scripts ]]; then
+    PROJECT_ROOT="$(dirname "$PROJECT_ROOT")"
+fi
+
+echo "Project Root: $PROJECT_ROOT"
+
 EXE_PATH="$PROJECT_ROOT/build/ICRP145phantoms"
 ANALYSIS_SCRIPT="$PROJECT_ROOT/scripts/advanced_dose_analysis.py"
 
