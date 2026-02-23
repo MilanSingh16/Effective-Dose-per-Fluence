@@ -43,6 +43,87 @@ ORGAN_MAP = {
     13100: "Remainder_Thymus"
 }
 
+# --- NIST AIR MASS ENERGY-ABSORPTION COEFFICIENTS ---
+# Energy (MeV) : mu_en/rho (cm^2/g) for Air
+# List format handles identical boundary conditions (e.g. edge at 3.2029 keV) 
+NIST_AIR_MU_EN_RHO = [
+    (1.00000E-03, 3.599E+03),
+    (1.50000E-03, 1.188E+03),
+    (2.00000E-03, 5.262E+02),
+    (3.00000E-03, 1.614E+02),
+    (3.20290E-03, 1.330E+02),
+    (3.20290E-03, 1.460E+02),
+    (4.00000E-03, 7.636E+01),
+    (5.00000E-03, 3.931E+01),
+    (6.00000E-03, 2.270E+01),
+    (8.00000E-03, 9.446E+00),
+    (1.00000E-02, 4.742E+00),
+    (1.50000E-02, 1.334E+00),
+    (2.00000E-02, 5.389E-01),
+    (3.00000E-02, 1.537E-01),
+    (4.00000E-02, 6.833E-02),
+    (5.00000E-02, 4.098E-02),
+    (6.00000E-02, 3.041E-02),
+    (8.00000E-02, 2.407E-02),
+    (1.00000E-01, 2.325E-02),
+    (1.50000E-01, 2.496E-02),
+    (2.00000E-01, 2.672E-02),
+    (3.00000E-01, 2.872E-02),
+    (4.00000E-01, 2.949E-02),
+    (5.00000E-01, 2.966E-02),
+    (6.00000E-01, 2.953E-02),
+    (8.00000E-01, 2.882E-02),
+    (1.00000E+00, 2.789E-02),
+    (1.25000E+00, 2.666E-02),
+    (1.50000E+00, 2.547E-02),
+    (2.00000E+00, 2.345E-02),
+    (3.00000E+00, 2.057E-02),
+    (4.00000E+00, 1.870E-02),
+    (5.00000E+00, 1.740E-02),
+    (6.00000E+00, 1.647E-02),
+    (8.00000E+00, 1.525E-02),
+    (1.00000E+01, 1.450E-02),
+    (1.50000E+01, 1.353E-02),
+    (2.00000E+01, 1.311E-02)
+]
+
+def get_air_mu_en_rho(energy_MeV):
+    # Boundary logic
+    if energy_MeV <= NIST_AIR_MU_EN_RHO[0][0]: return NIST_AIR_MU_EN_RHO[0][1]
+    if energy_MeV >= NIST_AIR_MU_EN_RHO[-1][0]: return NIST_AIR_MU_EN_RHO[-1][1]
+    
+    # Log-log interpolation
+    for i in range(len(NIST_AIR_MU_EN_RHO)-1):
+        e1, v1 = NIST_AIR_MU_EN_RHO[i]
+        e2, v2 = NIST_AIR_MU_EN_RHO[i+1]
+        
+        # If it falls between these two energies
+        if e1 <= energy_MeV <= e2:
+            # Check edge cases specifically (like identical energy boundaries for absorption edges)
+            if e1 == e2:
+                # If you hit an edge exactly, it defaults to returning the higher edge parameter
+                return v2 
+            
+            l_e = math.log(energy_MeV)
+            l_e1 = math.log(e1)
+            l_e2 = math.log(e2)
+            l_v1 = math.log(v1)
+            l_v2 = math.log(v2)
+            
+            slope = (l_v2 - l_v1) / (l_e2 - l_e1)
+            l_v = l_v1 + slope * (l_e - l_e1)
+            return math.exp(l_v)
+            
+    return 0.0
+
+def calculate_air_kerma_per_fluence(energy_MeV):
+    """
+    Calculates Ka/Phi in Gy*cm^2
+    Ka/Phi = E [MeV] * mu_en/rho [cm^2/g] * 1.602176634e-10
+    """
+    mu_en_rho = get_air_mu_en_rho(energy_MeV)
+    return energy_MeV * mu_en_rho * 1.602176634e-10
+
 def parse_header(file_content):
     match = re.search(r"Number of event processed : (\d+)", file_content)
     if not match: return 1
@@ -69,6 +150,8 @@ def parse_phantom_data(file_content):
 def get_beam_area_from_macro(macro_path):
     try:
         with open(macro_path, 'r') as f: content = f.read()
+
+        # 1. Check for Plane Source (AP / PA)
         halfx = re.search(r"/gps/pos/halfx\s+([\d.]+)\s+([a-zA-Z]+)", content)
         halfy = re.search(r"/gps/pos/halfy\s+([\d.]+)\s+([a-zA-Z]+)", content)
         if halfx and halfy:
@@ -77,6 +160,15 @@ def get_beam_area_from_macro(macro_path):
             if "mm" in halfx.group(2): val_x /= 10.0
             if "mm" in halfy.group(2): val_y /= 10.0
             return (2.0 * val_x) * (2.0 * val_y)
+
+        # 2. Check for Spherical Source (ISO)
+        radius = re.search(r"/gps/pos/radius\s+([\d.]+)\s+([a-zA-Z]+)", content)
+        if radius:
+            val_r = float(radius.group(1))
+            if "mm" in radius.group(2): val_r /= 10.0
+            # Fluence normalization area for an inward cosine sphere is pi * r^2
+            return math.pi * (val_r ** 2)
+
     except: pass
     return 1.0
 
@@ -134,9 +226,19 @@ def main():
         area = get_beam_area_from_macro(macro_file)
         
         # --- CALCULATION: E/Phi = E * Area ---
-        conversion = e_dose_per_particle * area
+        e_phi = e_dose_per_particle * area
+        
+        # --- CALCULATION: Air Kerma per Fluence ---
+        ka_phi = calculate_air_kerma_per_fluence(energy_mev)
+        
+        # --- FINAL: Effective Dose per Air Kerma ---
+        if ka_phi > 0:
+            conversion = e_phi / ka_phi
+        else:
+            conversion = 0.0
             
-        print(f"Effective Dose per Fluence (E/Phi): {conversion:.6e} Sv*cm2")
+        print(f"Effective Dose per Fluence (E/Phi): {e_phi:.6e} Sv*cm2")
+        print(f"Effective Dose per Air Kerma (E/Ka): {conversion:.6f} Sv/Gy")
         # Print for run.py regex parsing
         print(f"BATCH_RESULT: {energy_mev} {conversion}")
         
