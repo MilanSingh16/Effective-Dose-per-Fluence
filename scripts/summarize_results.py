@@ -135,11 +135,24 @@ def calculate_average_gender(male_data, female_data, output_file):
     print(f"Average summary written to {output_file}")
 
 def main():
-    male_results = process_gender("jobs_male", SUMMARY_FILE_MALE)
-    female_results = process_gender("jobs_female", SUMMARY_FILE_FEMALE)
+    # Determine project root (parent of the scripts directory)
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(script_dir)
+    print(f"Project Root: {project_root}")
+
+    # Paths
+    male_job_dir = os.path.join(project_root, "jobs_male")
+    female_job_dir = os.path.join(project_root, "jobs_female")
+
+    male_out = os.path.join(project_root, SUMMARY_FILE_MALE)
+    female_out = os.path.join(project_root, SUMMARY_FILE_FEMALE)
+    avg_out = os.path.join(project_root, SUMMARY_FILE_AVERAGE)
+
+    male_results = process_gender(male_job_dir, male_out)
+    female_results = process_gender(female_job_dir, female_out)
 
     # Pass dictionaries directly
-    calculate_average_gender(male_results, female_results, SUMMARY_FILE_AVERAGE)
+    calculate_average_gender(male_results, female_results, avg_out)
 
 if __name__ == "__main__":
     main()
