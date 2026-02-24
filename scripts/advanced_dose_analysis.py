@@ -297,7 +297,7 @@ def main():
         print(f"Effective Dose per Air Kerma (E/Ka): {conversion:.6f} Sv/Gy")
         print(f"Relative Error: {final_rel_err:.6f}")
         # Print for run.py regex parsing
-        print(f"BATCH_RESULT: {energy_mev} {conversion} {final_rel_err}")
+        print(f"BATCH_RESULT: {energy_mev} {e_phi} {final_rel_err}")
         
     except Exception as e:
         print(f"Error: {e}")

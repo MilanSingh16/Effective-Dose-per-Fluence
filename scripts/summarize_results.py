@@ -73,10 +73,10 @@ def process_gender(job_dir, output_file):
 
     # Write CSV
     with open(output_file, 'w') as f:
-        # Header: Energy (MeV), AP (Sv/Gy), AP Error, PA (Sv/Gy), PA Error, ISO (Sv/Gy), ISO Error
+        # Header: Energy (MeV), AP (Sv*cm2), AP Error, PA (Sv*cm2), PA Error, ISO (Sv*cm2), ISO Error
         header = "Energy (MeV)"
         for geo in GEOMETRIES:
-            header += f",{geo} (Sv/Gy),{geo} Error"
+            header += f",{geo} (Sv*cm2),{geo} Error"
         f.write(header + "\n")
 
         for energy in sorted_energies:
@@ -106,8 +106,8 @@ def calculate_average_gender(male_data, female_data, output_file):
     sorted_energies = sorted(list(all_energies))
 
     with open(output_file, 'w') as f:
-        # Header: Energy (MeV), AP (Sv/Gy), PA (Sv/Gy), ISO (Sv/Gy)
-        f.write("Energy (MeV),AP (Sv/Gy),PA (Sv/Gy),ISO (Sv/Gy)\n")
+        # Header: Energy (MeV), AP (Sv*cm2), PA (Sv*cm2), ISO (Sv*cm2)
+        f.write("Energy (MeV),AP (Sv*cm2),PA (Sv*cm2),ISO (Sv*cm2)\n")
 
         for energy in sorted_energies:
             line = f"{energy:.6f}"
