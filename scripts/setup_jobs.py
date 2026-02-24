@@ -90,8 +90,13 @@ def get_macro_content(geometry, energy):
 def main():
     energies = get_energy_list()
 
+    # Determine project root (parent of the scripts directory)
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(script_dir)
+    print(f"Project Root: {project_root}")
+
     for gender in GENDERS:
-        job_dir = f"jobs_{gender}"
+        job_dir = os.path.join(project_root, f"jobs_{gender}")
         if os.path.exists(job_dir):
             print(f"Cleaning existing '{job_dir}' directory...")
             shutil.rmtree(job_dir)
