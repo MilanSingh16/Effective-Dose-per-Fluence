@@ -276,28 +276,22 @@ def main():
         # --- CALCULATION: E/Phi = E * Area ---
         e_phi = e_dose_per_particle * area
         e_phi_err = e_dose_abs_err * area # Absolute error scaled by constant area
-        
-        # --- CALCULATION: Air Kerma per Fluence ---
-        ka_phi = calculate_air_kerma_per_fluence(energy_mev)
-        
-        # --- FINAL: Effective Dose per Air Kerma ---
-        if ka_phi > 0:
-            conversion = e_phi / ka_phi
-            # Relative Error of Result = Relative Error of E_Phi
-            # (Assuming negligible error in ka_phi and area)
-            if e_phi > 0:
-                final_rel_err = e_phi_err / e_phi
-            else:
-                final_rel_err = 0.0
+
+        # --- CONVERT TO pSv*cm2 ---
+        e_phi_pSv_cm2 = e_phi * 1e12
+
+        # --- ERROR PROPAGATION ---
+        # Relative error remains the same regardless of the constant scalar (1e12)
+        if e_phi > 0:
+            final_rel_err = e_phi_err / e_phi
         else:
-            conversion = 0.0
             final_rel_err = 0.0
-            
-        print(f"Effective Dose per Fluence (E/Phi): {e_phi:.6e} Sv*cm2")
-        print(f"Effective Dose per Air Kerma (E/Ka): {conversion:.6f} Sv/Gy")
+
+        print(f"Effective Dose per Fluence (E/Phi): {e_phi_pSv_cm2:.6e} pSv*cm2")
         print(f"Relative Error: {final_rel_err:.6f}")
-        # Print for run.py regex parsing
-        print(f"BATCH_RESULT: {energy_mev} {e_phi} {final_rel_err}")
+
+        # Print for summarize_results.py regex parsing
+        print(f"BATCH_RESULT: {energy_mev} {e_phi_pSv_cm2} {final_rel_err}")
         
     except Exception as e:
         print(f"Error: {e}")
