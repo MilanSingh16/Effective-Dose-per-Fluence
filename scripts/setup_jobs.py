@@ -36,7 +36,7 @@ def get_energy_list():
 def get_macro_content(geometry, energy):
     # Base configuration
     base = f"""/gps/verbose 0
-/gps/particle gamma
+/gps/particle e-
 """
 
     if geometry == "PA":
