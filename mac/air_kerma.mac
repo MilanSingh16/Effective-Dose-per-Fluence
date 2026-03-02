@@ -2,7 +2,7 @@
 # Initialization is handled by the main C++ program.
 
 # Define the source
-/gps/particle gamma
+/gps/particle e-
 /gps/energy 1 MeV
 /gps/pos/type Plane
 /gps/pos/shape Square
