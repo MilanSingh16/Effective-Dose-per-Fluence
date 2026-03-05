@@ -24,11 +24,17 @@ def get_energy_list():
         energies.append(curr)
         curr += 0.05
 
-    # 4. 1.0 MeV to 15.0 MeV (Increment 0.5)
+    # 4. 1.0 MeV to 10.0 MeV (Increment 0.5)
     curr = 1.5
-    while curr <= 15.000001:
+    while curr <= 10.000001:
         energies.append(curr)
         curr += 0.5
+
+    # 5. 10.0 MeV to 50.0 MeV (Increment 1.0)
+    curr = 11.0
+    while curr <= 50.000001:
+        energies.append(curr)
+        curr += 1.0
 
     # Remove duplicates and sort
     return sorted(list(set([round(e, 6) for e in energies])))
