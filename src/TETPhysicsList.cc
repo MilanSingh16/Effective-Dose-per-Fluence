@@ -35,7 +35,7 @@ TETPhysicsList::TETPhysicsList() : G4VModularPhysicsList() {
 TETPhysicsList::~TETPhysicsList() {}
 
 void TETPhysicsList::SetCuts() {
-  G4double defaultCutValue = 1.0 * mm;
+  G4double defaultCutValue = 0.5 * mm;
   SetCutValue(defaultCutValue, "gamma");
   SetCutValue(defaultCutValue, "e-");
   SetCutValue(defaultCutValue, "e+");
