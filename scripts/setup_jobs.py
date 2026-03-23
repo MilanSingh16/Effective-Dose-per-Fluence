@@ -36,6 +36,30 @@ def get_energy_list():
         energies.append(curr)
         curr += 1.0
 
+    # 6. 50.0 MeV to 100.0 MeV (Increment 10.0)
+    curr = 60.0
+    while curr <= 100.000001:
+        energies.append(curr)
+        curr += 10.0
+
+    # 7. 100.0 MeV to 500.0 MeV (Increment 50.0)
+    curr = 150.0
+    while curr <= 500.000001:
+        energies.append(curr)
+        curr += 50.0
+
+    # 8. 500.0 MeV to 1000.0 MeV (Increment 100.0)
+    curr = 600.0
+    while curr <= 1000.000001:
+        energies.append(curr)
+        curr += 100.0
+
+    # 9. 1000.0 MeV to 10000.0 MeV (Increment 500.0)
+    curr = 1500.0
+    while curr <= 10000.000001:
+        energies.append(curr)
+        curr += 500.0
+
     # Remove duplicates and sort
     return sorted(list(set([round(e, 6) for e in energies])))
 
