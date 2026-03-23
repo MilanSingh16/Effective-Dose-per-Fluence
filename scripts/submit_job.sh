@@ -4,7 +4,7 @@
 #SBATCH --ntasks=1                # 1 task per job
 #SBATCH --cpus-per-task=48        # 48 threads per task
 #SBATCH --time=08:00:00
-#SBATCH --array=0-170             # 57 Energies * 3 Geometries = 171 Jobs total
+#SBATCH --array=0-368             # 123 Energies * 3 Geometries = 369 Jobs total
 #SBATCH --output=jobs_male/slurm_%A_%a.out
 #SBATCH --error=jobs_male/slurm_%A_%a.err
 
