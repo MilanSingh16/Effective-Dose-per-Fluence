@@ -210,7 +210,8 @@ def main():
         print(f"Relative Error: {final_rel_err:.6f}")
 
         # Print for summarize_results.py regex parsing
-        print(f"BATCH_RESULT: {energy_mev} {e_phi_pSv_cm2} {final_rel_err}")
+        # output energy as string or scientific notation to prevent truncation of small values
+        print(f"BATCH_RESULT: {energy_str} {e_phi_pSv_cm2:.12e} {final_rel_err:.12e}")
         
     except Exception as e:
         print(f"Error: {e}")

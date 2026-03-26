@@ -80,7 +80,7 @@ def process_gender(job_dir, output_file):
         f.write(header + "\n")
 
         for energy in sorted_energies:
-            line = f"{energy:.6f}"
+            line = f"{energy:.10e}"
 
             geo_data = results[energy]
             for geo in GEOMETRIES:
@@ -110,7 +110,7 @@ def calculate_average_gender(male_data, female_data, output_file):
         f.write("Energy (MeV),AP E/Phi (pSv*cm2),PA E/Phi (pSv*cm2),ISO E/Phi (pSv*cm2)\n")
 
         for energy in sorted_energies:
-            line = f"{energy:.6f}"
+            line = f"{energy:.10e}"
 
             for geo in GEOMETRIES:
                 val_m = male_data.get(energy, {}).get(geo, ("NaN", "NaN"))[0]
