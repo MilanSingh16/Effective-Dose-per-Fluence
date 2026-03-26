@@ -206,8 +206,8 @@ def main():
         else:
             final_rel_err = 0.0
 
-        print(f"Effective Dose per Fluence (E/Phi): {e_phi_pSv_cm2:.6e} pSv*cm2")
-        print(f"Relative Error: {final_rel_err:.6f}")
+        print(f"Effective Dose per Fluence (E/Phi): {e_phi_pSv_cm2:.12e} pSv*cm2")
+        print(f"Relative Error: {final_rel_err:.12e}")
 
         # Print for summarize_results.py regex parsing
         # output energy as string or scientific notation to prevent truncation of small values
