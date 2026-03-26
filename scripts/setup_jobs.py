@@ -9,64 +9,59 @@ GENDERS = ["male", "female"]
 def get_energy_list():
     energies = []
 
-    # # 1. 0.01 keV = 0.00001 MeV
-    # energies.append(0.00001)
-    #
-    # # 2. 0.01 MeV to 0.1 MeV (Increment 0.01)
-    # curr = 0.01
-    # while curr <= 0.100001:
-    #     energies.append(curr)
-    #     curr += 0.01
-    #
-    # # 3. 0.1 MeV to 1.0 MeV (Increment 0.05)
-    # curr = 0.15
-    # while curr <= 1.000001:
-    #     energies.append(curr)
-    #     curr += 0.05
-    #
-    # # 4. 1.0 MeV to 10.0 MeV (Increment 0.5)
-    # curr = 1.5
-    # while curr <= 10.000001:
-    #     energies.append(curr)
-    #     curr += 0.5
-    #
-    # # 5. 10.0 MeV to 50.0 MeV (Increment 1.0)
-    # curr = 11.0
-    # while curr <= 50.000001:
-    #     energies.append(curr)
-    #     curr += 1.0
-    #
-    # # 6. 50.0 MeV to 100.0 MeV (Increment 10.0)
-    # curr = 60.0
-    # while curr <= 100.000001:
-    #     energies.append(curr)
-    #     curr += 10.0
-    #
-    # # 7. 100.0 MeV to 500.0 MeV (Increment 50.0)
-    # curr = 150.0
-    # while curr <= 500.000001:
-    #     energies.append(curr)
-    #     curr += 50.0
-    #
-    # # 8. 500.0 MeV to 1000.0 MeV (Increment 100.0)
-    # curr = 600.0
-    # while curr <= 1000.000001:
-    #     energies.append(curr)
-    #     curr += 100.0
-    #
-    # # 9. 1000.0 MeV to 10000.0 MeV (Increment 500.0)
-    # curr = 1500.0
-    # while curr <= 10000.000001:
-    #     energies.append(curr)
-    #     curr += 500.0
+    # 1. 0.01 keV = 0.00001 MeV
+    energies.append(0.00001)
 
-    curr = 1e-10
-    while curr <= 1e-1 * 1.001:  # 1.001 to handle precision issues
+    # 2. 0.01 MeV to 0.1 MeV (Increment 0.01)
+    curr = 0.01
+    while curr <= 0.100001:
         energies.append(curr)
-        curr *= 10.0
+        curr += 0.01
 
-    # Remove duplicates and sort, note round(e, 10) instead of 6 to not truncate to 0.0
-    return sorted(list(set([round(e, 10) for e in energies])))
+    # 3. 0.1 MeV to 1.0 MeV (Increment 0.05)
+    curr = 0.15
+    while curr <= 1.000001:
+        energies.append(curr)
+        curr += 0.05
+
+    # 4. 1.0 MeV to 10.0 MeV (Increment 0.5)
+    curr = 1.5
+    while curr <= 10.000001:
+        energies.append(curr)
+        curr += 0.5
+
+    # 5. 10.0 MeV to 50.0 MeV (Increment 1.0)
+    curr = 11.0
+    while curr <= 50.000001:
+        energies.append(curr)
+        curr += 1.0
+
+    # 6. 50.0 MeV to 100.0 MeV (Increment 10.0)
+    curr = 60.0
+    while curr <= 100.000001:
+        energies.append(curr)
+        curr += 10.0
+
+    # 7. 100.0 MeV to 500.0 MeV (Increment 50.0)
+    curr = 150.0
+    while curr <= 500.000001:
+        energies.append(curr)
+        curr += 50.0
+
+    # 8. 500.0 MeV to 1000.0 MeV (Increment 100.0)
+    curr = 600.0
+    while curr <= 1000.000001:
+        energies.append(curr)
+        curr += 100.0
+
+    # 9. 1000.0 MeV to 10000.0 MeV (Increment 500.0)
+    curr = 1500.0
+    while curr <= 10000.000001:
+        energies.append(curr)
+        curr += 500.0
+
+    # Remove duplicates and sort
+    return sorted(list(set([round(e, 6) for e in energies])))
 
 def get_macro_content(geometry, energy):
     # Base configuration
@@ -117,7 +112,7 @@ def get_macro_content(geometry, energy):
         raise ValueError(f"Unknown geometry: {geometry}")
 
     final = base + geo_spec + f"""
-/gps/energy {energy:.10f} MeV
+/gps/energy {energy:.6f} MeV
 /run/beamOn {PARTICLES}
 """
     return final
