@@ -52,7 +52,7 @@ def get_energy_list():
     #     curr += 500.0
 
     # Remove duplicates and sort
-    return sorted(list(set([round(e, 12) for e in energies])))
+    return sorted(list(set([round(e, 20) for e in energies])))
 
 def get_macro_content(geometry, energy):
     # Base configuration
@@ -103,7 +103,7 @@ def get_macro_content(geometry, energy):
         raise ValueError(f"Unknown geometry: {geometry}")
 
     final = base + geo_spec + f"""
-/gps/energy {energy:.12e} MeV
+/gps/energy {energy:.20e} MeV
 /run/beamOn {PARTICLES}
 """
     return final
