@@ -2,15 +2,12 @@
 #include "G4SystemOfUnits.hh" 
 
 TETRun::TETRun()
-:G4Run(), fCollID_phantom(-1), fCollID_air(-1)
+:G4Run(), fCollID_phantom(-1)
 {
     G4SDManager* sdm = G4SDManager::GetSDMpointer();
     if(sdm) {
         if (sdm->FindSensitiveDetector("PhantomSD", false)) {
             fCollID_phantom = sdm->GetCollectionID("PhantomSD/eDep");
-        }
-        if (sdm->FindSensitiveDetector("AirSD", false)) {
-            fCollID_air = sdm->GetCollectionID("AirSD/kerma");
         }
     }
 }
@@ -40,16 +37,6 @@ void TETRun::RecordEvent(const G4Event* event)
         }
     }
 
-    // Air Hits (Optional)
-    if (fCollID_air >= 0) {
-        auto* airEvtMap = static_cast<G4THitsMap<G4double>*>(HCE->GetHC(fCollID_air));
-        if (airEvtMap) {
-            for (auto const& [copyNb, kerma] : *airEvtMap->GetMap()) {
-                fEdepMap[copyNb].first += *kerma;
-                fEdepMap[copyNb].second += (*kerma) * (*kerma);
-            }
-        }
-    }
 }
 
 void TETRun::Merge(const G4Run* run)
