@@ -1,4 +1,4 @@
-# Copyright (c) 2026 MilanSingh16
+# Copyright (c) 2026 Milan Singh
 #
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
