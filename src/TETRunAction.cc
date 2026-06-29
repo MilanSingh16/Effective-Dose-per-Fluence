@@ -89,6 +89,7 @@ void TETRunAction::PrintResult(std::ostream &out)
 
     out.precision(3);
     auto massMap = fTetData->GetMassMap();
+    // Iterate over all simulated organs to output mass, energy deposited, and error.
     for(auto const& [organID, mass] : massMap){
         
         G4double totalEdep = 0.0;
@@ -101,7 +102,7 @@ void TETRunAction::PrintResult(std::ostream &out)
                 totalEdep = edepData->second.first;
                 G4double totalEdep2 = edepData->second.second;
 
-                // Calculate Error
+                // Calculate Error using standard statistical variance across all processed events.
                 if (fNumOfEvent > 1) {
                     G4double meanEdep = totalEdep / fNumOfEvent;
                     G4double var = (totalEdep2/fNumOfEvent - meanEdep*meanEdep);

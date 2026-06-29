@@ -53,9 +53,7 @@ TETRun::~TETRun()
 
 void TETRun::RecordEvent(const G4Event* event)
 {
-    // --- CRITICAL FIX: THIS LINE MUST BE HERE ---
     G4Run::RecordEvent(event); 
-    // --------------------------------------------
 
     G4HCofThisEvent* HCE = event->GetHCofThisEvent();
     if (!HCE) return;

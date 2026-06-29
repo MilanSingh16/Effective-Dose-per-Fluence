@@ -126,6 +126,9 @@ void TETModelImport::DataRead(G4String eleFile, G4String nodeFile)
   G4int numEle;
   ifpEle >> numEle  >> tempInt >> tempInt;
 
+  // Iterate over all tetrahedral elements defined in the .ele file.
+  // Each line maps 4 vertex nodes from the .node file to form a solid tetrahedron,
+  // and assigns a material index to that specific tetrahedron.
   for(G4int i=0; i<numEle; ++i)
   {
     ifpEle >> tempInt;
@@ -139,6 +142,7 @@ void TETModelImport::DataRead(G4String eleFile, G4String nodeFile)
     ifpEle >> tempInt;
     fMaterialVector.push_back(tempInt);
 
+    // Construct Tetrahedron solid from mapped vertices
     fTetVector.push_back(new G4Tet("Tet_Solid",
                                    fVertexVector[ele[0]],
                                    fVertexVector[ele[1]],

@@ -34,6 +34,7 @@ export PHANTOM_PATH="$PROJECT_ROOT/build/ICRP145data"
 
 # --- ARRAY LOGIC ---
 # Map SLURM_ARRAY_TASK_ID to Energy Index and Geometry
+# The SLURM array represents a flattened list of jobs (Energy x Geometry).
 # Task ID = (Energy Index * 3) + Geometry Index
 # Geometry Index: 0=AP, 1=PA, 2=ISO
 

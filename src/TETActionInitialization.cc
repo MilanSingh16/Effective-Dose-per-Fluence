@@ -35,9 +35,6 @@
 #include "TETActionInitialization.hh"
 #include "TETDetectorConstruction.hh"
 
-// =================================================================================
-//                  *** FIX: CONSTRUCTOR DEFINITION CORRECTED ***
-// =================================================================================
 // This now matches the declaration in the header file.
 TETActionInitialization::TETActionInitialization(const TETDetectorConstruction* det, G4String _output)
  : G4VUserActionInitialization(), fDetector(det), fOutput(_output)

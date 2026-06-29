@@ -66,6 +66,8 @@ G4VPhysicalVolume* TETDetectorConstruction::Construct()
 // Sets up the world and container for the phantom simulation
 void TETDetectorConstruction::SetupWorldGeometry()
 {
+    // Define an expansive galactic vacuum world to encapsulate the simulation,
+    // ensuring external radiation sources have sufficient traversal space.
     G4double worldXYZ = 10. * m;
     G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
 
@@ -73,6 +75,8 @@ void TETDetectorConstruction::SetupWorldGeometry()
     auto* worldLogical = new G4LogicalVolume(worldSolid,vacuum,"worldLogical");
     fWorldPhysical = new G4PVPlacement(nullptr,G4ThreeVector(), worldLogical,"worldPhysical", nullptr, false,0,false);
 
+    // Create a logical container tightly bound to the phantom size with a small margin.
+    // This optimization drastically improves navigation performance within the complex geometry.
     auto* containerSolid = new G4Box("phantomBox", fPhantomSize.x()/2 + 10.*cm,
                                          fPhantomSize.y()/2 + 10.*cm,
                                         fPhantomSize.z()/2 + 10.*cm);
@@ -85,6 +89,8 @@ void TETDetectorConstruction::SetupWorldGeometry()
 
 void TETDetectorConstruction::ConstructPhantom()
 {
+    // Define a template tetrahedron solid. The actual vertex positions for each copy
+    // will be dynamically provided by the TETParameterisation class during runtime.
     G4VSolid* tetraSolid = new G4Tet("TetSolid", G4ThreeVector(),
                                    G4ThreeVector(1.*cm,0,0),
                                    G4ThreeVector(0,1.*cm,0),
@@ -93,6 +99,8 @@ void TETDetectorConstruction::ConstructPhantom()
      G4Material* vacuum = G4NistManager::Instance()->FindOrBuildMaterial("G4_Galactic");
      fTetLogic = new G4LogicalVolume(tetraSolid, vacuum, "TetLogic");
 
+     // Replicate the template tetrahedron millions of times inside the container
+     // to reconstruct the ICRP 145 phantom mesh in memory efficiently.
      new G4PVParameterised("wholePhantom",fTetLogic,fContainer_logic,
                          kUndefined, fTetData->GetNumTetrahedron(),
                         new TETParameterisation(fTetData));
@@ -100,6 +108,9 @@ void TETDetectorConstruction::ConstructPhantom()
 
 void TETDetectorConstruction::ConstructSDandField()
 {
+    // Register the entire tetrahedral mesh as a single multi-functional sensitive detector.
+    // The customized TETPSEnergyDeposit class will handle mapping individual tetrahedron energy
+    // depositions back to their corresponding physiological organs.
     G4SDManager* pSDman = G4SDManager::GetSDMpointer();
     
     G4String phantomSDName = "PhantomSD";
