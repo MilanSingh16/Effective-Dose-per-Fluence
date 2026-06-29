@@ -19,39 +19,33 @@
 #include "TETModelImport.hh"
 #include "TETParameterisation.hh"
 #include "TETPSEnergyDeposit.hh"
-#include "TETPSKerma.hh" 
 
 class TETDetectorConstruction : public G4VUserDetectorConstruction
 {
 public:
-    TETDetectorConstruction(TETModelImport* tetData, G4bool airKermaMode = false);
+    TETDetectorConstruction(TETModelImport* tetData);
     virtual ~TETDetectorConstruction();
 
 public:
     virtual G4VPhysicalVolume* Construct();
     virtual void ConstructSDandField();
     
-    G4double GetScoringVolumeMass() const { return fScoringVolumeMass; }
     // Getter for the TETModelImport data, needed by RunAction
     TETModelImport* GetTetData() const { return fTetData; }
 
 private:
     void SetupWorldGeometry();
     void ConstructPhantom();
-    G4VPhysicalVolume* ConstructForAirKerma();
     void PrintPhantomInformation();
 
     G4VPhysicalVolume* fWorldPhysical;
     G4LogicalVolume* fContainer_logic;
     TETModelImport* fTetData;
     G4LogicalVolume* fTetLogic;
-    G4LogicalVolume* fAirBox_logic;
-    G4bool             fAirKermaMode;
     G4ThreeVector      fPhantomSize;
     G4ThreeVector      fPhantomBoxMin;
     G4ThreeVector      fPhantomBoxMax;
     G4int              fNOfTetrahedrons;
-    G4double           fScoringVolumeMass;
 };
 
 #endif

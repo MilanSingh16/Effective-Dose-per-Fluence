@@ -42,7 +42,7 @@
 
 void PrintUsage()
 {
-    G4cerr << "Usage: ./ICRP145phantoms -m [MACRO] -o [OUTPUT] [-f (female)] [-t THREADS] [--air-kerma]" << G4endl;
+    G4cerr << "Usage: ./ICRP145phantoms -m [MACRO] -o [OUTPUT] [-f (female)] [-t THREADS]" << G4endl;
     G4cerr << "Example: ./ICRP145phantoms -m xray.mac -t 48" << G4endl;
 }
 
@@ -51,7 +51,6 @@ int main(int argc, char** argv)
     G4String macro;
     G4String output;
     G4bool isAF(false);
-    G4bool isAirKermaMode(false);
     G4int nThreads = 4; // Default to 4 if not specified
     G4UIExecutive* ui = nullptr;
 
@@ -72,9 +71,6 @@ int main(int argc, char** argv)
         else if (G4String(argv[i]) == "-f") {
             isAF = true;
         }
-        else if (G4String(argv[i]) == "--air-kerma") {
-            isAirKermaMode = true;
-        }
         else {
             PrintUsage();
             return 1;
@@ -93,12 +89,9 @@ int main(int argc, char** argv)
     runManager->SetNumberOfThreads(nThreads);
     G4cout << ">>> THREADS SET TO: " << nThreads << G4endl;
     
-    TETModelImport* tetData = nullptr;
-    if (!isAirKermaMode) {
-        tetData = new TETModelImport(isAF, ui);
-    }
+    TETModelImport* tetData = new TETModelImport(isAF, ui);
 
-    auto* detectorConstruction = new TETDetectorConstruction(tetData, isAirKermaMode);
+    auto* detectorConstruction = new TETDetectorConstruction(tetData);
     runManager->SetUserInitialization(detectorConstruction);
     runManager->SetUserInitialization(new TETPhysicsList());    
     runManager->SetUserInitialization(new TETActionInitialization(detectorConstruction, output));

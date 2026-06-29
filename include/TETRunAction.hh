@@ -26,7 +26,6 @@ public:
  virtual void EndOfRunAction(const G4Run*) override;
 
  void PrintResult(std::ostream &out);
- void PrintAirKermaResult(std::ostream &out);
   
 private:
  const TETDetectorConstruction* fDetector; 

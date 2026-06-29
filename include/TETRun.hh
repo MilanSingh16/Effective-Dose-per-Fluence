@@ -22,6 +22,5 @@ public:
 private:
  EDEPMAP fEdepMap;
  G4int fCollID_phantom;
- G4int fCollID_air;
 };
 #endif
