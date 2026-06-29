@@ -19,3 +19,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+THIRD-PARTY LICENSES AND ACKNOWLEDGEMENTS
+--------------------------------------------------------------------------------
+
+1. Geant4 Software License
+The underlying simulation framework and the base code for the ICRP145_HumanPhantoms
+advanced example are based on the Geant4 toolkit. These components follow the
+'The Geant4 Software License' (http://geant4.web.cern.ch/license/LICENSE.html).
+
+2. ICRP 145 Phantoms
+The ICRP145 Phantoms and associated geometric data are used in this project with
+permission from the International Commission on Radiological Protection (ICRP).
+Bibliographic reference: ICRP, 2020. Adult mesh-type reference computational phantoms.
+ICRP Publication 145. Ann. ICRP 49(3). This data is NOT covered by the MIT License above.

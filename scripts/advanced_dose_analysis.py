@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 MilanSingh16
+#
+# This software is released under the MIT License.
+# https://opensource.org/licenses/MIT
 import sys
 import re
 import math

@@ -1,3 +1,7 @@
+# Copyright (c) 2026 MilanSingh16
+#
+# This software is released under the MIT License.
+# https://opensource.org/licenses/MIT
 import os
 import re
 
