@@ -51,6 +51,7 @@ TETParameterisation::TETParameterisation(TETModelImport* _tetData)
 
 G4VSolid* TETParameterisation::ComputeSolid(const G4int copyNo, G4VPhysicalVolume* )
 {
+ // Retrieve the pre-computed exact vertex geometry for the tetrahedron at the current copy index.
  return fTetData->GetTetrahedron(copyNo);
 }
 
@@ -61,6 +62,8 @@ G4Material* TETParameterisation::ComputeMaterial(const G4int copyNo,
                                                  G4VPhysicalVolume* phy,
                                                  const G4VTouchable* )
 {
+    // Dynamically assign the corresponding tissue material to the tetrahedron copy.
+    // This allows a single G4LogicalVolume template to represent dozens of different materials.
     G4int materialIndex = fTetData->GetMaterialIndex(copyNo);
     G4Material* material = fTetData->GetMaterial(materialIndex);
     phy->GetLogicalVolume()->SetMaterial(material);

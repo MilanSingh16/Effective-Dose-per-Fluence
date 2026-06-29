@@ -24,7 +24,8 @@ def parse_conversion_factor(file_path):
 
     with open(file_path, 'r') as f:
         content = f.read()
-        # Updated regex to capture conversion and relative error
+        # Extract conversion factor and relative error from the structured batch result output.
+        # Uses scientific notation matching to safely handle very small numbers (e.g. 1e-20).
         match = re.search(r"BATCH_RESULT:\s+([0-9\.\+eE\-]+)\s+([0-9\.\+eE\-]+)\s+([0-9\.\+eE\-]+)", content)
         if match:
             return float(match.group(2)), float(match.group(3))

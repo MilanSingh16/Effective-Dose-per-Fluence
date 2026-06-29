@@ -55,7 +55,8 @@ def get_energy_list():
     #     energies.append(curr)
     #     curr += 500.0
 
-    # Remove duplicates and sort
+    # Remove duplicates and sort with high precision rounding to prevent truncation
+    # to zero for extremely small energy values (down to 1e-20).
     return sorted(list(set([round(e, 20) for e in energies])))
 
 def get_macro_content(geometry, energy):

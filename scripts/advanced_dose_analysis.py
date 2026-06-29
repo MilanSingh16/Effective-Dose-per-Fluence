@@ -54,16 +54,19 @@ def parse_header(file_content):
 
 def parse_phantom_data(file_content):
     organ_data = {}
+    # Extract the tabular data section from the Geant4 output file.
+    # The regex looks for the header row and captures everything below it.
     data_section = re.search(r"organ ID\|.*?Relative Error\n(.*)", file_content, re.DOTALL)
     if not data_section: return {}
     
     for line in data_section.group(1).strip().split('\n'):
         if "====" in line: continue
         try:
+            # Split the line by the pipe character to isolate the organ ID and the data values.
             parts = line.split('|')
             organ_id = int(parts[0].strip())
             vals = parts[1].split()
-            # vals[0]: mass (g), vals[1]: energy (MeV), vals[2]: relative error
+            # Parse metrics: mass (g), energy (MeV), relative error
             mass_g = float(vals[0])
             energy_MeV = float(vals[1])
             rel_error = float(vals[2]) if len(vals) > 2 else 0.0
@@ -105,6 +108,8 @@ def calculate_effective_dose(organ_data, num_events):
     temp_doses = {}
     # Structure: tissue_name -> {'energy': total_MeV, 'mass': total_g, 'abs_err_sq': sum_sq_abs_error_MeV}
 
+    # Aggregate energy deposition and mass from individual sub-organs (e.g., left and right lung)
+    # into the major ICRP 103 tissue categories. Error propagation is performed by summing variances.
     for org_id, data in organ_data.items():
         t_name = ORGAN_MAP.get(org_id)
         if t_name:
