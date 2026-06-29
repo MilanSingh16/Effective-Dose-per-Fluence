@@ -7,7 +7,7 @@
 #SBATCH --array=0-29             # 10 Energies * 3 Geometries = 30 Jobs total
 #SBATCH --output=jobs_female/slurm_%A_%a.out
 #SBATCH --error=jobs_female/slurm_%A_%a.err
-# Copyright (c) 2026 MilanSingh16
+# Copyright (c) 2026 Milan Singh 
 #
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
