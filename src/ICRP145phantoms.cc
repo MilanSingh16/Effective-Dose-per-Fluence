@@ -29,6 +29,12 @@
 // Reference: ICRP Publication 145. Ann. ICRP 49(3), 2020.
 // Geant4 Contributors: J. Allison and S. Guatelli
 //
+// --------------------------------------------------------------------
+// Modified by Milan Singh, 2026.
+// Custom modifications are provided under the MIT License.
+// --------------------------------------------------------------------
+//
+
 #include "TETDetectorConstruction.hh"
 #include "TETModelImport.hh"
 #include "TETActionInitialization.hh"
