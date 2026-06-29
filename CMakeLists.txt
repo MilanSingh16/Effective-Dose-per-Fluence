@@ -31,7 +31,6 @@ file(GLOB sources ${PROJECT_SOURCE_DIR}/src/*.cc)
 # Remove main files from sources list to avoid multiple definition of main
 list(REMOVE_ITEM sources
   "${PROJECT_SOURCE_DIR}/src/ICRP145phantoms.cc"
-  "${PROJECT_SOURCE_DIR}/src/ICRP145standalone.cc"
 )
 
 file(GLOB headers ${PROJECT_SOURCE_DIR}/include/*.hh)
@@ -40,35 +39,11 @@ file(GLOB headers ${PROJECT_SOURCE_DIR}/include/*.hh)
 # Add the executable, and link it to the Geant4 libraries
 #
 add_executable(ICRP145phantoms src/ICRP145phantoms.cc ${sources} ${headers})
-add_executable(ICRP145standalone src/ICRP145standalone.cc ${sources} ${headers})
 
 target_link_libraries(ICRP145phantoms ${Geant4_LIBRARIES})
-target_link_libraries(ICRP145standalone ${Geant4_LIBRARIES} )
 
 # Depend on data for runtime
 add_dependencies(ICRP145phantoms ICRP145data)
-add_dependencies(ICRP145standalone ICRP145data)
-
-#----------------------------------------------------------------------------
-# Copy all scripts to the build directory. This is so that we can run the 
-# executable directly because it relies on these scripts being in the current 
-# working directory.
-#
-set(EXTERNAL_SCRIPTS
-  example.in
-  init_vis.mac
-  source.mac
-  vis.mac
-  standalone.mac
-  )
-
-foreach(_script ${EXTERNAL_SCRIPTS})
-  configure_file(
-    ${PROJECT_SOURCE_DIR}/mac/${_script}
-    ${PROJECT_BINARY_DIR}/${_script}
-    COPYONLY
-    )
-endforeach()
 
 include(ExternalProject)
 ExternalProject_Add(ICRP145data
@@ -84,4 +59,3 @@ ExternalProject_Add(ICRP145data
 # Install the executable to 'bin' directory under CMAKE_INSTALL_PREFIX
 #
 install(TARGETS ICRP145phantoms DESTINATION bin)
-install(TARGETS ICRP145standalone DESTINATION bin)
